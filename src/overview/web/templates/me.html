@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Me · Overview{% endblock %}
+
+{% block content %}
+<section class="s-head">
+  <p class="s-date" data-enter="rise" style="--at:140ms"><span>Goals, this week and records</span><span>A week runs from Monday 04:00</span></p>
+  {{ m.sentence(p.headline.words) }}
+</section>
+
+<section class="s-sec" style="--at:620ms">
+  <div class="s-sec-head"><h2>Goals</h2><p>Set in the config under [[goals]].</p></div>
+  {%- if p.goal_rows %}
+  <ul class="me-goals s-list">
+    {%- for g in p.goal_rows %}
+    <li class="s-row{% if g.done %} is-done{% endif %}" style="--i:{{ loop.index0 }}">
+      <span class="me-name">{{ g.name }}</span>
+      {%- if g.share is not none %}
+      <span class="s-bar" style="--v:{{ g.share }}"><i></i></span>
+      {%- else %}
+      <span class="me-day">{{ g.note }}</span>
+      {%- endif %}
+      <span class="num me-value">{{ g.value }}</span>
+      <span class="me-note">{% if g.share is not none %}{{ g.note }}{% endif %}</span>
+    </li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="s-empty">No goals yet. Add a day to count down to, or hours a week, to the config:</p>
+  <pre class="me-how">[[goals]]
+name = "Marathon"
+date = "2027-05-02"
+
+[[goals]]
+name = "Side project"
+hours = 6
+project = "side-project"</pre>
+  {%- endif %}
+</section>
+
+<div class="s-grid">
+  <div class="s-main">
+    <section class="s-sec" style="--at:820ms">
+      <div class="s-sec-head"><h2>This week against the last</h2><p>Since {{ p.week.since }}, against last week by the same moment.</p></div>
+      <table class="s-ledger me-week">
+        <thead><tr style="--i:0"><th></th><th class="r">This week</th><th class="r">Last week by now</th><th class="r">Change</th></tr></thead>
+        <tbody>
+        {%- for r in p.week.rows %}
+          <tr style="--i:{{ loop.index }}"><td>{{ r.label }}</td><td class="r num">{{ r.this }}</td><td class="r num me-last">{{ r.last }}</td><td class="r num me-{{ r.way }}">{{ r.change }}</td></tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+  <div class="s-side">
+    <section class="s-sec" style="--at:940ms">
+      <div class="s-sec-head"><h2>Records</h2><p>The most in one day, and the runs.</p></div>
+      {%- if p.records %}
+      <ul class="me-records s-list">
+        {%- for r in p.records %}
+        <li class="s-row" style="--i:{{ loop.index0 }}"><span>{{ r.label }}</span><b class="num">{{ r.value }}</b><small>{{ r.when }}</small></li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="s-empty">Nothing recorded yet.</p>
+      {%- endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

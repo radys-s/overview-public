@@ -1,0 +1,43 @@
+{
+ "sessions": [
+  {
+   "sessionId": "ses_one",
+   "totalCost": 0.0,
+   "totalTokens": 5530000,
+   "modelsUsed": [
+    "big-pickle"
+   ],
+   "modelBreakdowns": [
+    {
+     "cacheCreationTokens": 0,
+     "cacheReadTokens": 5000000,
+     "cost": 0.0,
+     "inputTokens": 500000,
+     "modelName": "big-pickle",
+     "outputTokens": 30000,
+     "missingPricing": true
+    }
+   ]
+  },
+  {
+   "sessionId": "ses_two",
+   "totalCost": 0.0,
+   "totalTokens": 9420000,
+   "modelsUsed": [
+    "deepseek-v4.1-flash-free"
+   ],
+   "modelBreakdowns": [
+    {
+     "cacheCreationTokens": 0,
+     "cacheReadTokens": 9000000,
+     "cost": 0.0,
+     "inputTokens": 400000,
+     "modelName": "deepseek-v4.1-flash-free",
+     "outputTokens": 20000,
+     "missingPricing": true
+    }
+   ]
+  }
+ ],
+ "totals": {}
+}

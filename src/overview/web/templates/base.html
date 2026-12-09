@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" class="entering" data-page="{{ p.page }}" data-day="{{ p.day or '' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>{% block title %}Overview{% endblock %}</title>
+<link rel="icon" href="/static/icon.svg?v={{ v }}" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/barlow-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/barlow-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/barlow-semi-condensed-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css?v={{ v }}">
+<script>
+/* Which opening plays is decided before the first paint: the long one on the first open of
+   Today in a lived day, a short one otherwise, none when moving between pages or when the
+   system asks for less motion. app.js ends it and remembers the day. */
+(function () {
+  var html = document.documentElement, full = false;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    html.classList.remove("entering");
+    html.dataset.opening = "none";
+    return;
+  }
+  try { full = html.dataset.page === "today" && localStorage.getItem("overview.opening") !== html.dataset.day; } catch (e) {}
+  html.dataset.opening = full ? "full" : "quick";
+  var order = {{ nav|map(attribute=1)|list|tojson }};
+  addEventListener("pagereveal", function (e) {
+    if (!e.viewTransition) return;
+    html.classList.remove("entering");
+    html.dataset.opening = "none";
+    try {
+      var from = new URL(navigation.activation.from.url).pathname;
+      e.viewTransition.types.add(order.indexOf(location.pathname) < order.indexOf(from) ? "back" : "forward");
+    } catch (err) {}
+  });
+})();
+</script>
+<script src="/static/app.js?v={{ v }}" defer></script>
+</head>
+<body>
+<div class="backlight" aria-hidden="true"></div>
+{% block opening %}{% endblock %}
+<div class="s-page">
+  <header class="s-top" data-enter="fade" style="--at:0ms">
+    <a class="s-brand" href="/">Overview</a>
+    <nav class="s-nav" aria-label="Pages">
+      {%- for key, href, label in nav %}
+      <a href="{{ href }}"{% if key == p.page %} aria-current="page"{% endif %}>{{ label }}<i aria-hidden="true"></i></a>
+      {%- endfor %}
+    </nav>
+    {%- if p.goals %}
+    <a class="s-goals" href="/me" data-region="goals" aria-label="Goals">
+      {%- for g in p.goals %}
+      <span class="s-goal{% if g.done %} is-done{% endif %}"><span>{{ g.name }}</span><b class="num">{{ g.short }}</b>{% if g.share is not none %}<i class="s-goal-bar" style="--v:{{ g.share }}" aria-hidden="true"><i></i></i>{% endif %}</span>
+      {%- endfor %}
+    </a>
+    {%- endif %}
+    <p class="s-read" data-region="read"><span class="s-live{% if p.sources.failing %} is-failing{% endif %}" aria-hidden="true"></span><span class="s-tts" aria-hidden="true">{% for name in p.sources.names %}<i class="{{ 'fail' if name in p.sources.failing else 'ok' }}" style="--i:{{ loop.index0 }}" title="{{ name }}"></i>{% endfor %}</span>Read at&nbsp;<span class="num" data-live="read-at">{{ p.read_at }}</span>. {{ p.sources.text }}</p>
+  </header>
+  <div class="s-topline" data-enter="draw" style="--at:60ms; --dur:900ms"></div>
+  <main{% if p.page != "today" %} data-region="main"{% endif %}>
+  {% block content %}{% endblock %}
+  </main>
+</div>
+<p class="toast" role="status" aria-live="polite" data-toast></p>
+</body>
+</html>

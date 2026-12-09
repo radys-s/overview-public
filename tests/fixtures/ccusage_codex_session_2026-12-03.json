@@ -1,0 +1,52 @@
+{
+ "sessions": [
+  {
+   "sessionId": "2026/12/02/rollout-a",
+   "sessionFile": "rollout-a",
+   "directory": "2026/12/02",
+   "lastActivity": "2026-12-03T18:00:00.000Z",
+   "costUSD": 0.9,
+   "totalTokens": 2599000,
+   "models": {
+    "gpt-6.2-sol": {
+     "cacheCreationTokens": 0,
+     "cacheReadTokens": 1500000,
+     "inputTokens": 60000,
+     "isFallback": false,
+     "outputTokens": 6000,
+     "reasoningOutputTokens": 500,
+     "totalTokens": 1566000
+    },
+    "gpt-6-luna": {
+     "cacheCreationTokens": 0,
+     "cacheReadTokens": 1000000,
+     "inputTokens": 30000,
+     "isFallback": false,
+     "outputTokens": 3000,
+     "reasoningOutputTokens": 100,
+     "totalTokens": 1033000
+    }
+   }
+  },
+  {
+   "sessionId": "2026/12/03/rollout-b",
+   "sessionFile": "rollout-b",
+   "directory": "2026/12/03",
+   "lastActivity": "2026-12-03T20:00:00.000Z",
+   "costUSD": 0.3,
+   "totalTokens": 533000,
+   "models": {
+    "gpt-6.2-sol": {
+     "cacheCreationTokens": 0,
+     "cacheReadTokens": 500000,
+     "inputTokens": 30000,
+     "isFallback": false,
+     "outputTokens": 3000,
+     "reasoningOutputTokens": 200,
+     "totalTokens": 533000
+    }
+   }
+  }
+ ],
+ "totals": {}
+}

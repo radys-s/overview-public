@@ -1,0 +1,35 @@
+{
+ "daily": [
+  {
+   "cacheCreationTokens": 0,
+   "cacheReadTokens": 3000000,
+   "costUSD": 1.2,
+   "date": "2026-12-03",
+   "inputTokens": 120000,
+   "models": {
+    "gpt-6.2-sol": {
+     "cacheCreationTokens": 0,
+     "cacheReadTokens": 2000000,
+     "inputTokens": 90000,
+     "isFallback": false,
+     "outputTokens": 9000,
+     "reasoningOutputTokens": 700,
+     "totalTokens": 2099000
+    },
+    "gpt-6-luna": {
+     "cacheCreationTokens": 0,
+     "cacheReadTokens": 1000000,
+     "inputTokens": 30000,
+     "isFallback": false,
+     "outputTokens": 3000,
+     "reasoningOutputTokens": 100,
+     "totalTokens": 1033000
+    }
+   },
+   "outputTokens": 12000,
+   "reasoningOutputTokens": 800,
+   "totalTokens": 3132000
+  }
+ ],
+ "totals": {}
+}

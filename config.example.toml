@@ -1,0 +1,100 @@
+# Overview: an example config with every key. `overview init` writes a starting config
+# to ~/.config/overview/config.toml from the folders it finds; copy what you need from here.
+# Paths may start with ~. Nothing in this file is a password: logins go into the system
+# keyring through `overview connect` or `overview secret set NAME`.
+#
+# TOML: plain keys must come before the first [table] or [[table]], or they belong to it.
+
+# Your commits: the author names or e-mails git uses for you.
+git_authors = ["you@example.com"]
+
+# Agents whose token use is read (through ccusage and the agents' own logs).
+agents = ["claude", "codex", "opencode", "grok"]
+
+# Folders of git worktrees, matched to their project by name.
+worktree_roots = ["~/.t3/worktrees"]
+
+# Obsidian vault, read only: titles and a few frontmatter fields, never the text.
+vault = "~/Documents/Obsidian Vault"
+
+# --- Projects --------------------------------------------------------------------------
+# Every git repository up to `depth` folders below `path` becomes a project.
+# area is one of: personal, work, school, olympiad, other.
+[[project_roots]]
+path = "~/code/work"
+area = "work"
+
+[[project_roots]]
+path = "~/code"
+area = "personal"
+depth = 2
+
+# mode "self": the folder itself is one project, git repository or not.
+[[project_roots]]
+path = "~/notes/olympiad"
+area = "olympiad"
+mode = "self"
+
+# A project that is not a repository, made of several folders.
+[[extra_projects]]
+slug = "thesis"
+name = "Thesis"
+area = "school"
+paths = ["~/Documents/thesis", "~/Downloads/thesis-sources"]
+
+# --- AI usage --------------------------------------------------------------------------
+# Several Claude Code accounts, each with its own config folder.
+[[claude_accounts]]
+name = "A"
+config_dir = "~/.claude"
+
+# --- Mail (IMAP, read only) ---------------------------------------------------------------
+# The password is an app password in the keyring: `overview connect` asks for it.
+[[mail_accounts]]
+name = "personal"
+address = "you@example.com"
+
+[[mail_accounts]]
+name = "work"
+address = "you@company.example"
+host = "imap.gmail.com"
+
+# --- Calendar ----------------------------------------------------------------------------
+# No key here: the private iCal address goes into the keyring with `overview secret set calendar`.
+
+# --- School (optional, off until set) -----------------------------------------------------
+# i4, a school intranet: announced tests and new grades. The password goes into the keyring.
+# [i4]
+# user = "novak.ja21"
+# url = "https://i4.your-school.example/"
+# Teams assignments need no key: run `overview microsoft signin` once.
+
+# --- Goals: on the Me page and in every page's top bar ------------------------------------
+# A countdown to a date...
+[[goals]]
+name = "Finals"
+date = "2027-06-15"
+
+# ...or weekly hours on a project (its slug) or an area.
+[[goals]]
+name = "Side project"
+hours = 6
+project = "thesis"
+
+[[goals]]
+name = "Practice"
+hours = 5
+area = "olympiad"
+
+# --- News -----------------------------------------------------------------------------------
+# kind is one of: release (only new versions, pre-releases dropped), lab, olympiad, tech, world.
+# Without any [[feeds]], `overview init` writes a starting list.
+[[feeds]]
+name = "uv"
+url = "https://github.com/astral-sh/uv/releases.atom"
+kind = "release"
+
+[[feeds]]
+name = "Hacker News"
+url = "https://hnrss.org/frontpage?points=300"
+kind = "tech"

@@ -1,0 +1,91 @@
+{
+ "projects": {
+  "-home-u-code-alpha": [
+   {
+    "cacheCreationTokens": 28000,
+    "cacheReadTokens": 1200000,
+    "date": "2026-12-03",
+    "inputTokens": 140,
+    "modelBreakdowns": [
+     {
+      "cacheCreationTokens": 20000,
+      "cacheReadTokens": 900000,
+      "cost": 1.25,
+      "inputTokens": 100,
+      "modelName": "claude-fable-5-2",
+      "outputTokens": 5000,
+      "cacheCreation1hTokens": 20000
+     },
+     {
+      "cacheCreationTokens": 8000,
+      "cacheReadTokens": 300000,
+      "cost": 0.3,
+      "inputTokens": 40,
+      "modelName": "claude-sonnet-5-5",
+      "outputTokens": 1200,
+      "cacheCreation1hTokens": 8000
+     }
+    ],
+    "modelsUsed": [
+     "claude-fable-5-2",
+     "claude-sonnet-5-5"
+    ],
+    "outputTokens": 6200,
+    "totalCost": 1.55,
+    "totalTokens": 1234340,
+    "project": "-home-u-code-alpha"
+   },
+   {
+    "cacheCreationTokens": 10000,
+    "cacheReadTokens": 400000,
+    "date": "2026-12-04",
+    "inputTokens": 60,
+    "modelBreakdowns": [
+     {
+      "cacheCreationTokens": 10000,
+      "cacheReadTokens": 400000,
+      "cost": 0.6,
+      "inputTokens": 60,
+      "modelName": "claude-fable-5-2",
+      "outputTokens": 2500,
+      "cacheCreation1hTokens": 10000
+     }
+    ],
+    "modelsUsed": [
+     "claude-fable-5-2"
+    ],
+    "outputTokens": 2500,
+    "totalCost": 0.6,
+    "totalTokens": 412560,
+    "project": "-home-u-code-alpha"
+   }
+  ],
+  "-home-u-scratch-note-1": [
+   {
+    "cacheCreationTokens": 1000,
+    "cacheReadTokens": 50000,
+    "date": "2026-12-04",
+    "inputTokens": 10,
+    "modelBreakdowns": [
+     {
+      "cacheCreationTokens": 1000,
+      "cacheReadTokens": 50000,
+      "cost": 0.05,
+      "inputTokens": 10,
+      "modelName": "claude-sonnet-5-5",
+      "outputTokens": 300,
+      "cacheCreation1hTokens": 1000
+     }
+    ],
+    "modelsUsed": [
+     "claude-sonnet-5-5"
+    ],
+    "outputTokens": 300,
+    "totalCost": 0.05,
+    "totalTokens": 51310,
+    "project": "-home-u-scratch-note-1"
+   }
+  ]
+ },
+ "totals": {}
+}

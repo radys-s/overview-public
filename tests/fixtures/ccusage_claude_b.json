@@ -1,0 +1,31 @@
+{
+ "projects": {
+  "-home-u-code-alpha": [
+   {
+    "cacheCreationTokens": 5000,
+    "cacheReadTokens": 200000,
+    "date": "2026-12-04",
+    "inputTokens": 30,
+    "modelBreakdowns": [
+     {
+      "cacheCreationTokens": 5000,
+      "cacheReadTokens": 200000,
+      "cost": 0.45,
+      "inputTokens": 30,
+      "modelName": "claude-opus-5-5",
+      "outputTokens": 900,
+      "cacheCreation1hTokens": 5000
+     }
+    ],
+    "modelsUsed": [
+     "claude-opus-5-5"
+    ],
+    "outputTokens": 900,
+    "totalCost": 0.45,
+    "totalTokens": 205930,
+    "project": "-home-u-code-alpha"
+   }
+  ]
+ },
+ "totals": {}
+}

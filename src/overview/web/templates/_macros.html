@@ -1,0 +1,106 @@
+{# Pieces several pages share. Text from outside (titles, labels) is escaped by Jinja. #}
+
+{% macro cap(text) -%}{{ text[:1]|upper }}{{ text[1:] }}{%- endmacro %}
+
+{# The page's sentence, word by word: words with digits roll like counters. #}
+{% macro sentence(words) -%}
+<h1 class="s-sentence" data-region="headline">
+{%- for w in words %}<span class="w" style="--i:{{ loop.index0 }}"><span{% if w.num %} class="num" data-odo data-live="w{{ loop.index0 }}"{% endif %}>{{ w.text }}</span>{{ w.tail }}</span>{% if not loop.last %} {% endif %}{% endfor -%}
+</h1>
+{%- endmacro %}
+
+{# The two lines of a mail row: a link to its conversation in Gmail where one is known. #}
+{% macro opens(link) -%}
+{%- if link %}<a class="d-mt" href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ caller() }}</a>
+{%- else %}<span class="d-mt">{{ caller() }}</span>{% endif -%}
+{%- endmacro %}
+
+{# A figure with a second reading: pointing at it rolls it to the other value. #}
+{% macro alt(value, other, label, live) -%}
+{%- if other and other != value -%}
+<span class="alt" data-alt="{{ other }}" data-alt-label="{{ label }}"><span data-v data-odo data-live="{{ live }}">{{ value }}</span>{% if label %}<span class="alt-tag" aria-hidden="true">{{ label }}</span>{% endif %}<span class="sr"> ({{ other }}{% if label %} {{ label }}{% endif %})</span></span>
+{%- else -%}
+<span data-odo data-live="{{ live }}">{{ value }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro share(value, area) -%}
+<span class="s-share" aria-hidden="true"><i style="--v:{{ value }}; --c:var(--{{ area }})"></i></span>
+{%- endmacro %}
+
+{% macro hours() -%}
+{%- for h in range(13) %}<span{% if h is odd %} class="minor"{% endif %} style="--t:{{ h * 120 }}">{{ '%02d' % ((4 + h * 2) % 24) }}</span>{% endfor -%}
+{%- endmacro %}
+
+{# The lived day from 04:00 to 04:00 as stretches of time, one colour per area. #}
+{% macro line(l, at=480, small=false, name="", region="") -%}
+<div class="line{% if not small %} s-line{% endif %}" data-line{% if region %} data-region="{{ region }}"{% endif %}{% if l.now is not none %} data-now="{{ l.now }}"{% endif %}{% if name %} data-name="{{ name }}"{% endif %} style="--now:{{ l.now if l.now is not none else 1440 }}; --line-at:{{ at }}ms">
+  {%- if not small %}
+  <div class="line-hours" aria-hidden="true">{{ hours() }}</div>
+  {%- endif %}
+  <div class="line-track" data-enter="draw" style="--at:{{ at }}ms; --dur:900ms">
+    {%- for s in l.segments %}<span class="line-seg" style="--s:{{ s.start }}; --e:{{ s.end }}; --c:var(--{{ s.area }})" data-key="{{ s.key }}" data-area="{{ s.area }}" data-label="{{ s.label }}" data-span="{{ s.from }}–{{ s.to }}" data-length="{{ s.length }}"></span>{% endfor %}
+    <span class="line-scrub" aria-hidden="true"></span>
+    {%- if l.now is not none %}<span class="line-now" data-enter="drop" style="--at:{{ at + 820 }}ms"><span>now</span></span>{% endif %}
+    {%- if l.close_at is not none and not small %}<span class="line-stop" data-enter="pop" style="--t:{{ l.close_at }}; --at:{{ at + 940 }}ms"><span>18:00 Close the day</span></span>{% endif %}
+    {%- if not small %}<span class="line-sweep" aria-hidden="true"></span>{% endif %}
+  </div>
+  {%- if not small %}
+  <div class="line-key" data-enter="fade" style="--at:{{ at + 920 }}ms">
+    {{ legend(l.legend, "Nothing recorded yet today") }}
+    <p class="line-read">{% if l.latest %}<b class="read-t num">Latest {{ l.latest.from }}–{{ l.latest.to }}</b><span class="read-l">{{ l.latest.label }}, {{ l.latest.length }}</span>{% else %}<b class="read-t num"></b><span class="read-l">The line fills in as you work.</span>{% endif %}</p>
+  </div>
+  {%- endif %}
+</div>
+{%- endmacro %}
+
+{% macro legend(items, empty) -%}
+<div class="line-legend">
+  {%- for g in items %}<span data-area="{{ g.area }}"><i style="--c:var(--{{ g.area }})"></i>{{ g.label }} <b class="num" data-odo>{{ g.time }}</b></span>{% endfor %}
+  {%- if not items %}<span class="s-none">{{ empty }}</span>{% endif -%}
+</div>
+{%- endmacro %}
+
+{% macro task(t, i) -%}
+<li class="s-row" style="--i:{{ i }}" data-id="{{ t.id }}"{% if t.project %} data-key="{{ t.project }}"{% endif %}>
+  <label><input type="checkbox" data-done><span class="s-box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg></span><span class="s-t"><span class="s-title">{{ t.title }}</span>
+  {%- if t.project or t.repeat %}<small{% if t.project %} style="--c:var(--{{ t.area or 'outside' }})"{% endif %}>{{ t.project or "" }}{% if t.project and t.repeat %} · {% endif %}{{ t.repeat or "" }}</small>{% endif %}</span></label>
+  <span class="s-end"><span class="s-due{% if t.when == 'overdue' %} is-overdue{% endif %}">{{ t.due }}</span><span class="s-acts"><button type="button" data-act="move">Tomorrow</button><button type="button" data-act="drop">Drop</button></span></span>
+</li>
+{%- endmacro %}
+
+{% macro seg(h, day, status, word, small=false) -%}
+{%- set v = "kept" if status == "kept" else ("broke" if status == "broken" else "") -%}
+<div class="s-seg{% if small %} is-small{% endif %}" role="group" aria-label="{{ h.name }}, {{ word }}" data-seg data-habit="{{ h.id }}" data-day="{{ day }}"{% if v %} data-v="{{ v }}"{% endif %}>
+  <button type="button" data-v="kept" aria-pressed="{{ 'true' if v == 'kept' else 'false' }}">Kept</button><button type="button" data-v="broke" aria-pressed="{{ 'true' if v == 'broke' else 'false' }}">Broke</button>
+</div>
+{%- endmacro %}
+
+{% macro habit_meta(h) -%}
+Day <span class="num">{{ h.day_number }}</span>{% if h.total %} of <span class="num">{{ h.total }}</span>{% endif %}.
+{%- if h.status == "kept" %} Kept.
+{%- elif h.status == "broken" and h.by == "laptop" %} Broken: <span class="num">{{ h.minutes }}</span> min on the watched sites.
+{%- elif h.status == "broken" %} Broken.
+{%- elif h.watches %} <span class="num">{{ h.minutes }}</span> min on the watched sites today.
+{%- else %} Not answered yet.
+{%- endif %}
+{%- endmacro %}
+
+{% macro streak(h) -%}
+{%- if h.streak %}Streak {{ h.streak }} {{ "day" if h.streak == 1 else "days" }}, best {{ h.best }}
+{%- elif h.best %}Best streak {{ h.best }} {{ "day" if h.best == 1 else "days" }}
+{%- else %}No day kept yet{% endif %}
+{%- endmacro %}
+
+{# A ranked list with share bars: apps, sites, groups. #}
+{% macro shares(rows, empty) -%}
+{%- if rows %}
+<ul class="s-shares s-list">
+  {%- for r in rows %}
+  <li class="s-row" style="--i:{{ loop.index0 }}"><span class="s-what">{{ r.label }}</span>{{ share(r.share, "outside") }}<span class="num s-qv" data-odo>{{ r.time }}</span></li>
+  {%- endfor %}
+</ul>
+{%- else %}
+<p class="s-empty">{{ empty }}</p>
+{%- endif %}
+{%- endmacro %}

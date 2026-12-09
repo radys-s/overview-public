@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}AI · Overview{% endblock %}
+
+{% block content %}
+{%- set top = p.bars|max(attribute="height") %}
+<section class="s-head">
+  <p class="s-date" data-enter="rise" style="--at:140ms"><span>The last 30 days</span><span>{{ p.price_note }}</span></p>
+  {{ m.sentence(p.headline.words) }}
+</section>
+
+<section class="s-sec s-month" style="--at:560ms">
+  <div class="s-sec-head"><h2>API price per day</h2><p>Point at a day to read it.</p></div>
+  <div class="bars" data-bars data-region="bars">
+    {%- for b in p.bars %}<span class="bar{% if b.week %} week{% endif %}" style="--h:{{ b.height }}; --i:{{ loop.index0 }}" data-date="{{ b.date }}" data-cost="{{ b.cost }}" data-tokens="{{ b.tokens }}"><i></i><span class="sr">{{ b.date }}: {{ b.cost }}</span></span>{% endfor -%}
+  </div>
+  <div class="bar-days" aria-hidden="true">{% for b in p.bars %}<span{% if b.monday %} class="mon"{% endif %}>{{ b.short }}</span>{% endfor %}</div>
+  <p class="bar-read"><span data-bar-read>{% if top.height %}The most: {{ top.date }}, {{ top.cost }}.{% else %}No AI use in the last 30 days.{% endif %}</span><span>Bright bars are the last 7 days; marks under them are Mondays.</span></p>
+</section>
+
+<div class="s-grid">
+  <div class="s-main">
+    <section class="s-sec" style="--at:900ms">
+      <div class="s-sec-head"><h2>By project</h2><p>The last 7 days.</p></div>
+      {%- if p.projects %}
+      <table class="s-ledger">
+        <thead><tr style="--i:0"><th>Project</th><th class="r wide">Fresh tokens</th><th class="r">API price</th><th class="wide">Share</th><th class="wide">Remark</th></tr></thead>
+        <tbody>
+        {%- for r in p.projects %}
+          <tr style="--i:{{ loop.index }}" data-key="{{ r.key }}"><td><span class="s-proj" style="--c:var(--{{ r.area }})">{{ r.label }}</span></td><td class="r num wide"><span data-odo>{{ r.tokens }}</span></td><td class="r num"><span data-odo>{{ r.cost }}</span></td><td class="wide"><span class="share-cell">{{ m.share(r.share, r.area) }}<span class="num">{{ '%.0f' % r.share }}%</span></span></td><td class="wide s-remark">{{ r.remark or "" }}</td></tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+      {%- else %}
+      <p class="s-empty">No AI use in the last 7 days.</p>
+      {%- endif %}
+    </section>
+
+    <section class="s-sec" style="--at:1100ms">
+      <div class="s-sec-head"><h2>By model</h2><p>The last 7 days.</p></div>
+      {%- if p.models %}
+      <table class="s-ledger">
+        <thead><tr style="--i:0"><th>Model</th><th class="wide">Account</th><th class="r wide">Fresh tokens</th><th class="r wide">Cache reads</th><th class="r">API price</th><th class="wide">Share</th></tr></thead>
+        <tbody>
+        {%- for r in p.models %}
+          <tr style="--i:{{ loop.index }}"><td>{{ r.model }}{% if r.note %} <span class="s-remark">{{ r.note }}</span>{% endif %}</td><td class="wide">{{ r.account }}</td><td class="r num wide"><span data-odo>{{ r.tokens }}</span></td><td class="r num wide"><span data-odo>{{ r.cache }}</span></td><td class="r num"><span data-odo>{{ r.cost }}</span></td><td class="wide"><span class="share-cell">{{ m.share(r.share, "outside") }}<span class="num">{{ '%.0f' % r.share }}%</span></span></td></tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+      {%- if p.models_more %}
+      <p class="s-foot">{{ p.models_more.count }} more {{ "model" if p.models_more.count == 1 else "models" }}, {{ p.models_more.cost }} together.</p>
+      {%- endif %}
+      {%- else %}
+      <p class="s-empty">No AI use in the last 7 days.</p>
+      {%- endif %}
+    </section>
+  </div>
+
+  <aside class="s-side">
+    <section class="s-sec" style="--at:1000ms">
+      <h2>Plan windows</h2>
+      {%- if p.windows %}
+      <ul class="s-quota s-list is-named">
+        {%- for w in p.windows %}
+        <li class="s-row" style="--i:{{ loop.index0 }}"><span>{{ w.plan }}<small>{{ w.window }}</small></span><span class="s-bar{% if w.hot %} hot{% endif %}"><i style="--v:{{ w.used }}; --full:{{ '%.3f' % (100 / ([w.used, 4]|max)) }}"></i></span><span class="s-qv num{% if w.hot %} hot-v{% endif %}" data-odo>{{ w.label }}</span><span class="s-qnote">{% if w.resets %}Resets {{ w.resets }}.{% else %}No reading since it reset.{% endif %}{% if w.last %} The {{ w.last }}.{% endif %}</span></li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="s-empty">No plan has reported its quota yet.</p>
+      {%- endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

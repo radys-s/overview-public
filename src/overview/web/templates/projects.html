@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Projects · Overview{% endblock %}
+
+{% block content %}
+<section class="s-head">
+  <p class="s-date" data-enter="rise" style="--at:140ms"><span>The last 7 days</span><span>A project's name opens its note in Obsidian</span></p>
+  {{ m.sentence(p.headline.words) }}
+</section>
+
+<div class="p-grid">
+  {%- for a in p.areas %}
+  <section class="s-sec" style="--at:{{ 620 + loop.index0 * 120 }}ms">
+    <div class="s-sec-head"><h2><span class="s-dash" style="--c:var(--{{ a.area }})"></span>{{ a.label }}</h2><p>{{ a.moved|length }} of {{ a.moved|length + a.still|length }} moved</p></div>
+    {%- if a.moved %}
+    <table class="s-ledger">
+      <thead><tr style="--i:0"><th>Project</th><th class="r">Time</th><th class="r">API price</th><th class="r wide">Commits</th><th class="r wide">Last seen</th></tr></thead>
+      <tbody>
+      {%- for i in a.moved %}
+        <tr style="--i:{{ loop.index }}" data-key="{{ i.key }}"><td><span class="s-proj" style="--c:var(--{{ i.area }})">{% if i.note %}<a class="p-note" href="{{ i.note }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</span></td><td class="r num">{% if i.time %}<span data-odo>{{ i.time }}</span>{% else %}<span class="s-none">–</span>{% endif %}</td><td class="r num">{% if i.cost %}<span data-odo>{{ i.cost }}</span>{% else %}<span class="s-none">–</span>{% endif %}</td><td class="r num wide">{% if i.commits %}<span data-odo>{{ i.commits }}</span>{% else %}<span class="s-none">–</span>{% endif %}</td><td class="r wide">{{ i.last or "–" }}</td></tr>
+      {%- endfor %}
+      </tbody>
+    </table>
+    {%- else %}
+    <p class="s-empty">Nothing moved in the last 7 days.</p>
+    {%- endif %}
+    {%- if a.still %}
+    <p class="p-still"><b>Still:</b> {% for i in a.still %}{% if i.note %}<a class="p-note" href="{{ i.note }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {%- endif %}
+  </section>
+  {%- else %}
+  <p class="s-empty">No projects yet: <code class="s-code">overview projects seed</code> finds them.</p>
+  {%- endfor %}
+</div>
+{% endblock %}

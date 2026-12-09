@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Time · Overview{% endblock %}
+
+{% block content %}
+<section class="s-head">
+  <p class="s-date" data-enter="rise" style="--at:140ms"><span>The last 7 days</span><span>A day runs from 04:00 to 04:00</span></p>
+  {{ m.sentence(p.headline.words) }}
+</section>
+
+<section class="s-sec s-week" style="--at:620ms">
+  <div class="s-sec-head"><h2>Day by day</h2><p>Point at a line to read it; point at a project to find it.</p></div>
+  <div class="week-hours" aria-hidden="true"><span></span><div class="line-hours">{{ m.hours() }}</div><span></span></div>
+  <div class="week" data-region="week">
+    {%- for d in p.lines %}
+    {%- set name = m.cap(d.name) %}
+    <div class="week-day" style="--i:{{ loop.index0 }}">
+      <p class="week-name">{{ name }}<small>{{ d.date }}</small></p>
+      {{ m.line(d.line, at=760 + loop.index0 * 70, small=true, name=name ~ " " ~ d.date) }}
+      <p class="week-total num">{% if d.active %}<span data-odo data-live="active:{{ d.day }}">{{ d.active }}</span>{% else %}<span class="s-none">–</span>{% endif %}</p>
+    </div>
+    {%- endfor %}
+  </div>
+  <div class="line-key week-key">
+    {{ m.legend(p.legend, "Nothing recorded in the last 7 days") }}
+    <p class="line-read"><b class="read-t num"></b><span class="read-l">Point at a line to read it.</span></p>
+  </div>
+</section>
+
+<div class="s-grid">
+  <div class="s-main">
+    <section class="s-sec" style="--at:1000ms">
+      <div class="s-sec-head"><h2>Where the time went</h2><p>Active time per project.</p></div>
+      {%- if p.projects %}
+      <table class="s-ledger">
+        <thead><tr style="--i:0"><th>Project</th><th class="r">Time</th><th class="wide">Share</th></tr></thead>
+        <tbody>
+        {%- for r in p.projects %}
+          <tr style="--i:{{ loop.index }}" data-key="{{ r.key }}"><td><span class="s-proj{% if r.key == 'outside' %} s-none{% endif %}" style="--c:var(--{{ r.area }})">{{ r.label }}</span></td><td class="r num"><span data-odo>{{ r.time }}</span></td><td class="wide"><span class="share-cell">{{ m.share(r.share, r.area) }}<span class="num">{{ '%.0f' % r.share }}%</span></span></td></tr>
+        {%- endfor %}
+        </tbody>
+      </table>
+      {%- else %}
+      <p class="s-empty">No time recorded in the last 7 days.</p>
+      {%- endif %}
+    </section>
+
+    <section class="s-sec" style="--at:1200ms">
+      <div class="s-sec-head"><h2>Not sorted yet</h2><p>Click a row to copy its <code class="s-code">overview assign</code> command.</p></div>
+      {%- if p.inbox %}
+      <ul class="s-needs s-list">
+        {%- for i in p.inbox %}
+        <li class="s-row" style="--i:{{ loop.index0 }}"><span class="s-kind">{{ m.cap(i.kind) }}</span>{% if i.command %}<button class="s-copy" type="button" data-copy="{{ i.command }}">{{ i.pattern }}</button>{% else %}<span class="s-what">{{ i.pattern }} <span class="s-remark">no web page</span></span>{% endif %}<span class="s-when num">{{ i.time }}</span></li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="s-empty">Everything is sorted.</p>
+      {%- endif %}
+    </section>
+  </div>
+
+  <aside class="s-side">
+    <section class="s-sec" style="--at:1100ms">
+      <h2>Apps</h2>
+      {{ m.shares(p.apps, "No apps recorded.") }}
+    </section>
+    <section class="s-sec" style="--at:1260ms">
+      <h2>Sites</h2>
+      {{ m.shares(p.sites, "No sites recorded.") }}
+    </section>
+    <section class="s-sec" style="--at:1420ms">
+      <div class="s-sec-head"><h2>Outside projects</h2><p>By group.</p></div>
+      {{ m.shares(p.groups, "No groups yet.") }}
+    </section>
+  </aside>
+</div>
+{% endblock %}

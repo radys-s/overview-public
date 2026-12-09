@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "overview.indicator",
+  "name": "Overview",
+  "version": "1.0.0",
+  "author": "Overview",
+  "license": "MIT",
+  "description": "How many things on the Overview dashboard need you. A click opens it.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Indicator.qml"
+  },
+  "barWidget": {
+    "displayName": "Overview",
+    "description": "How many things need you, in the urgent colour when one is pressing. A click opens Overview.",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "url": "http://127.0.0.1:8765/api/bar",
+      "command": "xdg-open http://127.0.0.1:8765/"
+    },
+    "schema": [
+      {
+        "key": "url",
+        "type": "string",
+        "label": "Where the count is read",
+        "defaultValue": "http://127.0.0.1:8765/api/bar"
+      },
+      {
+        "key": "command",
+        "type": "string",
+        "label": "What a click runs",
+        "defaultValue": "xdg-open http://127.0.0.1:8765/"
+      }
+    ]
+  }
+}

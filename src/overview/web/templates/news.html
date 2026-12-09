@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}News · Overview{% endblock %}
+
+{% block content %}
+<section class="s-head">
+  <p class="s-date" data-enter="rise" style="--at:140ms"><span>The last two weeks of every feed</span><span>Feeds are set in the config under [[feeds]]</span></p>
+  {{ m.sentence(p.headline.words) }}
+</section>
+
+{%- if p.groups %}
+<div class="nw" data-news>
+  {%- for g in p.groups %}
+  <section class="s-sec nw-group" style="--at:{{ 620 + loop.index0 * 90 }}ms">
+    <div class="s-sec-head"><h2>{{ g.name }}</h2><p class="nw-new" data-news-count hidden></p></div>
+    <ul class="s-list">
+      {%- for n in g["items"] %}
+      <li class="s-row" style="--i:{{ loop.index0 }}" data-seen="{{ n.seen }}"><i class="d-dot" aria-hidden="true"></i>{% if n.link %}<a href="{{ n.link }}" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>{% else %}<span>{{ n.title }}</span>{% endif %}<small>{{ n.feed }}<span class="num">{{ n.when }}</span></small></li>
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endfor %}
+</div>
+{%- else %}
+<section class="s-sec" style="--at:620ms"><p class="s-empty">No headlines yet. Feeds are read every hour while the timer runs.</p></section>
+{%- endif %}
+{% endblock %}
