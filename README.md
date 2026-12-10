@@ -1,5 +1,3 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
-
 # Overview
 
 A local dashboard of where your computer time, AI tokens and money go, per project.
