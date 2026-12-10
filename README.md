@@ -1,28 +1,36 @@
-# Overview
+<img src="assets/readme/hero.svg" width="100%" alt="Overview's Today page headline: $5.76 of AI at API prices so far today, yesterday came to $16.99. 3 h 05 min at the computer, 2 h 14 min of it on projects, 1 commit.">
 
 A local dashboard of where your computer time, AI tokens and money go, per project.
 Everything it reads stays in one SQLite file on your machine; nothing is sent anywhere.
 
-![Today, on a 1600 px wide screen, filled with the invented demo data](screenshots/today.png)
+[Try it with invented data](#try-it-with-invented-data) · [Install](#use-it) · [What it reads](#what-it-reads)
 
-## What it shows
+## Six pages
 
-- **Today**: AI spend at API list prices, today and yesterday; tokens per provider; the day
-  as one line of active time per project; an account per project (active time, fresh
-  tokens, price, the week). Around it: mail to answer, school dates, plan quota, tasks,
-  daily habits with a 90-day ruler and a year of commits.
-- **Time**: the last seven days, where the time went by project, app, site and group, and
-  what is not sorted yet.
-- **AI**: 30 days of API price, the week by project and by model, and every plan window.
-- **News**: RSS feeds by kind, ten newest each, with what is new since your last look.
-- **Me**: goals (a countdown to a date, or weekly hours on a project), this week against
-  last week, and records.
+| Page | What it answers |
+|---|---|
+| **Today** | What did today cost, and where did the hours go? Around it: mail to answer, school dates, plan quota, tasks, habits and a year of commits. |
+| **Time** | Where did the last seven days go, by project, app, site and group, and what is not sorted yet? |
+| **AI** | What would the last 30 days of tokens cost at API prices, by project and model, and how much of each plan window is left? |
+| **Projects** | Which projects moved in the last seven days, and which stood still? |
+| **News** | What is new in my feeds since I last looked? Ten newest per kind. |
+| **Me** | How far am I from each goal, and is this week ahead of the last? Plus records. |
 
-| News | Me | Time | Phone |
+![The Today page at 1600 px, filled with the invented demo data](screenshots/today.png)
+
+| Time | News | Me | Phone |
 |---|---|---|---|
-| ![News](screenshots/news.png) | ![Me](screenshots/me.png) | ![Time](screenshots/time.png) | ![Today on a phone](screenshots/phone.png) |
+| ![Time](screenshots/time.png) | ![News](screenshots/news.png) | ![Me](screenshots/me.png) | ![Today on a phone](screenshots/phone.png) |
 
-## Sources
+## What it reads
+
+<img src="assets/readme/sources.svg" width="100%" alt="Nine sources feed one SQLite file, overview.db, on your machine: Git commits, agent logs, OpenRouter, ActivityWatch, mail headers, calendar events, Obsidian note titles, RSS titles and school records. Nothing is sent anywhere.">
+
+Logins go into the system keyring (`overview connect`, `overview secret set NAME`); the
+config file holds no passwords.
+
+<details>
+<summary>Every source in detail</summary>
 
 | Source | What is read |
 |---|---|
@@ -36,8 +44,7 @@ Everything it reads stays in one SQLite file on your machine; nothing is sent an
 | RSS and Atom feeds | titles and links |
 | i4 (Czech school system) and Microsoft 365 | assignments, tests and grades, off until configured |
 
-Logins go into the system keyring (`overview connect`, `overview secret set NAME`); the
-config file holds no passwords.
+</details>
 
 ## Try it with invented data
 
