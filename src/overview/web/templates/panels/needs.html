@@ -1,0 +1,14 @@
+<section class="s-sec d-pn" data-o="needs" data-size="{{ panel.size }}" style="--at:900ms">
+  <div class="s-sec-head"><h2>Needs you</h2><p class="num" data-region="needs-n">{{ p.needs|length or "" }}</p></div>
+  <div class="d-body" data-region="needs">
+  {%- if p.needs %}
+  <ul class="s-needs s-list">
+    {%- for n in p.needs %}
+    <li class="s-row" style="--i:{{ loop.index0 }}"><span class="s-kind" style="--c:var(--{{ n.area }})">{{ n.kind }}</span><span class="s-what">{% if n.link %}<a class="p-note" href="{{ n.link }}" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}{% if n.value %} <mark class="num">{{ n.value }}</mark>{% endif %}</span><span class="s-when">{% if n.marked and not n.value %}<mark>{{ n.when }}</mark>{% else %}{{ n.when }}{% endif %}</span></li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="s-empty">Nothing needs you right now.</p>
+  {%- endif %}
+  </div>
+</section>

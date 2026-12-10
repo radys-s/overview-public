@@ -27,6 +27,11 @@ CLAUDE_URL = "https://api.anthropic.com/api/oauth/usage"
 CODEX_URL = "https://chatgpt.com/backend-api/wham/usage"
 # The endpoint answers 429 to clients it does not know.
 CLAUDE_AGENT = "claude-code/2.1.336"
+# The usage endpoints cost no tokens but rate-limit callers that ask often, and the CLIs
+# ask them too. An account read this recently is not asked again.
+QUIET = timedelta(minutes=30)
+# A failed ask while the last reading is this fresh is a note, not a failed run.
+GRACE = timedelta(hours=3)
 
 Fetch = Callable[[str, Mapping[str, str]], Any]
 
@@ -176,6 +181,16 @@ def read_codex(auth_file: Path, fetch: Fetch) -> list[Window]:
     return [w for w in windows if w is not None]
 
 
+def last_read(conn: sqlite3.Connection, provider: str, account: str) -> datetime | None:
+    """When this account last gave a reading, or None if it never did."""
+    row = conn.execute(
+        "SELECT max(json_extract(payload, '$.read_at')) FROM raw_events WHERE source = ?"
+        " AND json_extract(payload, '$.provider') = ? AND json_extract(payload, '$.account') = ?",
+        (SOURCE, provider, account),
+    ).fetchone()
+    return datetime.fromisoformat(row[0]) if row and row[0] else None
+
+
 def collect(
     conn: sqlite3.Connection, cfg: Config, now: datetime, fetch: Fetch = http_json
 ) -> RunStats:
@@ -193,13 +208,21 @@ def collect(
     failed: list[str] = []
     with recorded_run(conn, SOURCE, now) as stats:
         for provider, account, read in readers:
+            last = last_read(conn, provider, account)
+            age = now - last if last else None
+            if age is not None and age < QUIET:
+                stats.notes.append(f"{provider} {account}: read {_minute(last)}, not asked again")
+                continue
             try:
                 windows = read()
             except Skipped as exc:
                 stats.notes.append(f"{provider} {account}: {exc}")
                 continue
             except QuotaError as exc:
-                failed.append(f"{provider} {account}: {exc}")
+                if age is not None and age < GRACE:
+                    stats.notes.append(f"{provider} {account}: {exc}; kept {_minute(last)}")
+                else:
+                    failed.append(f"{provider} {account}: {exc}")
                 continue
             for window in windows:
                 key = f"{provider}|{account}|{window.name}|{window.resets_at}"

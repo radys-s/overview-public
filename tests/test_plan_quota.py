@@ -134,7 +134,7 @@ def test_a_reset_time_that_wobbles_by_a_second_stays_one_period(conn, cfg, now):
         **CLAUDE_ANSWER,
         "five_hour": {"utilization": 90.0, "resets_at": "2026-12-04T18:10:00.288965+00:00"},
     }
-    plan_quota.collect(conn, cfg, now + timedelta(minutes=15), FakeFetch({SECRET_A: later}))
+    plan_quota.collect(conn, cfg, now + plan_quota.QUIET, FakeFetch({SECRET_A: later}))
 
     sessions = [p for p in periods(conn) if p[:3] == ("claude", "A", "session")]
     assert sessions == [("claude", "A", "session", "2026-12-04T18:10:00Z", 90.0)]
@@ -142,7 +142,7 @@ def test_a_reset_time_that_wobbles_by_a_second_stays_one_period(conn, cfg, now):
         "SELECT first_read_at, last_read_at FROM quota_periods"
         " WHERE account = 'A' AND window_name = 'session'"
     ).fetchone()
-    assert tuple(row) == (iso(now), iso(now + timedelta(minutes=15)))
+    assert tuple(row) == (iso(now), iso(now + plan_quota.QUIET))
 
 
 def test_a_window_that_has_not_started_makes_no_period(conn, cfg, now):
@@ -346,3 +346,32 @@ def test_the_login_does_not_follow_a_redirect_to_another_server():
         for thread in threads:
             thread.join()
     assert received == []
+
+
+def test_an_account_read_recently_is_not_asked_again(conn, cfg, now):
+    plan_quota.collect(conn, cfg, now, FakeFetch())
+    fetch = FakeFetch()
+    plan_quota.collect(conn, cfg, now + plan_quota.QUIET - timedelta(minutes=1), fetch)
+    assert fetch.calls == []
+
+    plan_quota.collect(conn, cfg, now + plan_quota.QUIET, fetch)
+    assert len(fetch.calls) == 3
+
+
+def test_a_failure_soon_after_a_reading_keeps_it_and_the_run_passes(conn, cfg, now):
+    plan_quota.collect(conn, cfg, now, FakeFetch())
+    limited = plan_quota.QuotaError("api.anthropic.com: HTTP 429", status=429)
+    later = now + timedelta(hours=1)
+    stats = plan_quota.collect(conn, cfg, later, FakeFetch(errors={SECRET_A: limited}))
+
+    assert any(n.startswith("claude A: api.anthropic.com: HTTP 429; kept") for n in stats.notes)
+    assert "A" in {p[1] for p in periods(conn)}
+    assert conn.execute("SELECT ok FROM collector_runs ORDER BY rowid DESC").fetchone()["ok"] == 1
+
+
+def test_a_failure_on_an_old_reading_fails_the_run(conn, cfg, now):
+    plan_quota.collect(conn, cfg, now, FakeFetch())
+    limited = plan_quota.QuotaError("api.anthropic.com: HTTP 429", status=429)
+    later = now + plan_quota.GRACE
+    with pytest.raises(plan_quota.QuotaError, match="claude A"):
+        plan_quota.collect(conn, cfg, later, FakeFetch(errors={SECRET_A: limited}))

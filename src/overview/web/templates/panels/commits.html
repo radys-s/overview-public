@@ -1,0 +1,17 @@
+{%- set c = p.commits %}
+<section class="s-sec d-pn" data-o="commits" data-size="{{ panel.size }}" style="--at:1260ms">
+  <div data-region="commits">
+  <div class="s-sec-head"><h2>Commits</h2><p><span class="cg-year">{{ c.year }}</span><span class="cg-half">{{ c.half }}</span></p></div>
+  <div class="cg" role="img" aria-label="{{ c.year }} {{ c.today.read }}">
+    {%- for w in c.weeks %}
+    <div class="cg-week{% if w.older %} older{% endif %}" style="--w:{{ loop.index0 }}"><span class="cg-m">{{ w.month }}</span>
+      {%- for d in w.days %}<i class="cg-d{% if d.today %} today{% endif %}" data-l="{{ d.level }}" data-cg="{{ d.read }}"></i>{% endfor -%}
+    </div>
+    {%- endfor %}
+  </div>
+  <div class="cg-foot">
+    <p class="cg-read"><i class="cg-d" data-l="{{ c.today.level }}"></i><span data-cg-read>{{ c.today.read }}</span></p>
+    <p class="cg-key" aria-hidden="true">Fewer{% for l in range(5) %}<i class="cg-d" data-l="{{ l }}"></i>{% endfor %}More</p>
+  </div>
+  </div>
+</section>

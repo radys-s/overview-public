@@ -154,6 +154,20 @@ def test_tasks_can_be_added_moved_done_and_dropped(client):
     assert client.delete(f"/api/tasks/{task_id}").status_code == 404
 
 
+def test_a_task_status_is_set_through_the_api(client):
+    task_id = client.post("/api/tasks", json={"text": "Essay @today"}).json()["id"]
+
+    put = client.put(f"/api/tasks/{task_id}/status", json={"status": "working"})
+    assert put.json() == {"id": task_id, "status": "working", "next_id": None}
+    assert [t["status"] for t in client.get("/api/tasks").json()["open"]] == ["working"]
+
+    assert client.put(f"/api/tasks/{task_id}/status", json={"status": "done"}).status_code == 200
+    assert [t["status"] for t in client.get("/api/tasks").json()["done_today"]] == ["done"]
+    bad = client.put(f"/api/tasks/{task_id}/status", json={"status": "later"})
+    assert bad.status_code == 400
+    assert client.put("/api/tasks/999/status", json={"status": "todo"}).status_code == 404
+
+
 @pytest.mark.parametrize(
     "body",
     [

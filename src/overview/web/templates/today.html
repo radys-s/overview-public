@@ -2,6 +2,10 @@
 {% import "_macros.html" as m %}
 {% block title %}Today · Overview{% endblock %}
 
+{% block tools %}
+<button type="button" class="s-gear" data-layout-settings aria-label="Layout settings" title="Layout settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/><path d="M8.6 2h2.8l.5 2.2 1.6.9 2.1-.8 1.4 2.4-1.7 1.5v1.6l1.7 1.5-1.4 2.4-2.1-.8-1.6.9-.5 2.2H8.6l-.5-2.2-1.6-.9-2.1.8L3 13.3l1.7-1.5v-1.6L3 8.7l1.4-2.4 2.1.8 1.6-.9Z"/></svg></button>
+{% endblock %}
+
 {% block opening %}
 {# The first open of a lived day: the cluster wakes. Every source is a telltale that lights
    for the self-test, then goes out when it answered or stays red when it failed. #}
@@ -112,212 +116,20 @@
     </section>
   </div>
 
-  <div class="d-pod d-l">
-    <section class="s-sec d-pn" data-o="needs" style="--at:900ms">
-      <div class="s-sec-head"><h2>Needs you</h2><p class="num" data-region="needs-n">{{ p.needs|length or "" }}</p></div>
-      <div class="d-body" data-region="needs">
-      {%- if p.needs %}
-      <ul class="s-needs s-list">
-        {%- for n in p.needs %}
-        <li class="s-row" style="--i:{{ loop.index0 }}"><span class="s-kind" style="--c:var(--{{ n.area }})">{{ n.kind }}</span><span class="s-what">{% if n.link %}<a class="p-note" href="{{ n.link }}" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}{% if n.value %} <mark class="num">{{ n.value }}</mark>{% endif %}</span><span class="s-when">{% if n.marked and not n.value %}<mark>{{ n.when }}</mark>{% else %}{{ n.when }}{% endif %}</span></li>
-        {%- endfor %}
-      </ul>
-      {%- else %}
-      <p class="s-empty">Nothing needs you right now.</p>
-      {%- endif %}
-      </div>
-    </section>
-
-    {%- set open = p.tasks.rows|length + p.tasks.more %}
-    <section class="s-sec d-pn" data-o="todo" style="--at:960ms" data-todo data-tomorrow="{{ p.tomorrow }}">
-      <div class="s-sec-head"><h2>To do</h2><p data-region="tasks-n">{% if open %}{{ open }} open{% endif %}</p></div>
-      <form class="s-add" data-add style="--i:0" autocomplete="off">
-        <label class="sr" for="task-new">New task</label>
-        <input id="task-new" name="text" maxlength="300" enterkeyhint="done" placeholder="Add a task: Hand in notes #project @thu">
-      </form>
-      <p class="s-hint" data-hint role="status"></p>
-      <div class="d-body" data-region="tasks">
-      {%- if p.tasks.rows %}
-        <ul class="s-tasks s-list" data-tasks>
-          {%- for t in p.tasks.rows %}
-          {{ m.task(t, loop.index) }}
-          {%- endfor %}
-        </ul>
-        {%- if p.tasks.more %}
-        <p class="s-more">{{ p.tasks.more }} more: <code class="s-code">overview task list</code></p>
-        {%- endif %}
-      {%- else %}
-        <p class="s-empty">No open tasks.</p>
-      {%- endif %}
-      </div>
-      <div class="s-evening" style="--i:{{ p.tasks.rows|length + 1 }}" data-region="evening">
-        {%- if p.evening %}
-        <p>Settle what is left and plan tomorrow.</p><button class="s-btn magnetic" type="button" data-close aria-pressed="false">Close the day</button>
-        {%- else %}
-        <p>From 18:00: settle what is left and plan tomorrow.</p><button class="s-btn" type="button" disabled>Close the day</button>
-        {%- endif %}
-      </div>
-    </section>
+  {%- for area in ("l", "r", "strip", "xl", "xr") %}
+  <div class="{{ "d-strip" if area == "strip" else "d-pod d-" ~ area }}" data-area="{{ area }}">
+    {%- for panel in p.layout.areas[area] %}
+    {% include "panels/" ~ panel.name ~ ".html" %}
+    {%- endfor %}
   </div>
-
-  <div class="d-pod d-r">
-    {%- set ml = p.mail %}
-    <section class="s-sec d-pn" data-o="mail" style="--at:1000ms">
-      <div class="s-sec-head"><h2><a class="d-out" href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Mail<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5h5.5V8M9.5 2.5 2.5 9.5"/></svg></a></h2><p data-region="mail-n">{% if ml.unread %}<span class="num">{{ ml.unread }}</span> unread{% endif %}</p></div>
-      <div class="d-body" data-region="mail">
-      {%- if ml.rows %}
-      <ul class="d-mail s-list">
-        {%- for r in ml.rows %}
-        <li class="s-row{% if r.unread %} is-unread{% endif %}" style="--i:{{ loop.index0 }}"><i class="d-dot" aria-hidden="true"></i>{% call m.opens(r.link) %}<b>{{ r.who }}</b><span>{{ r.subject }}</span>{% endcall %}<span class="d-when">{{ r.when }}<small>{{ r.account }}</small></span>{% if r.unread %}<span class="sr">, unread</span>{% endif %}</li>
-        {%- endfor %}
-      </ul>
-      {%- else %}
-      <p class="s-empty">No mail in the last two weeks.</p>
-      {%- endif %}
-      </div>
-    </section>
-
-    {%- set li = p.linkedin %}
-    <section class="s-sec d-pn" data-o="linkedin" style="--at:1080ms">
-      <div class="s-sec-head"><h2><a class="d-out" href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5h5.5V8M9.5 2.5 2.5 9.5"/></svg></a></h2><p data-region="linkedin-n">{% if li.new %}<span class="num">{{ li.new }}</span> new{% endif %}</p></div>
-      <div class="d-body" data-region="linkedin">
-      {%- if li.rows %}
-      <ul class="d-li s-list">
-        {%- for r in li.rows %}
-        <li class="s-row{% if r.unread %} is-unread{% endif %}" style="--i:{{ loop.index0 }}">{% call m.opens(r.link) %}<small>{{ r.kind }}</small><span>{{ r.text }}</span>{% endcall %}<span class="d-when">{{ r.when }}</span>{% if r.unread %}<span class="sr">, new</span>{% endif %}</li>
-        {%- endfor %}
-      </ul>
-      {%- else %}
-      <p class="s-empty">Nothing from LinkedIn in the last two weeks.</p>
-      {%- endif %}
-      </div>
-    </section>
-  </div>
-
-  <div class="d-strip">
-    {%- if p.quota %}
-    <section class="s-sec d-pn" data-o="quota" style="--at:1340ms">
-      <h2>Plan quota this week</h2>
-      <ul class="s-quota s-list" data-region="quota">
-        {%- for q in p.quota %}
-        <li class="s-row" style="--i:{{ loop.index0 }}"><span>{{ q.name }}</span><span class="s-bar{% if q.week.hot %} hot{% endif %}"><i style="--v:{{ q.week.used }}; --full:{{ '%.3f' % (100 / ([q.week.used, 4]|max)) }}"></i></span><span class="s-qv num{% if q.week.hot %} hot-v{% endif %}">{{ m.alt(q.week.label, q.week.left, "", "quota:" ~ q.name) }}</span>{% set note %}{{ m.cap(q.week.resets) }}.{% for n in q.notes %} {{ n }}.{% endfor %}{% endset %}<span class="s-qnote" title="{{ note }}">{{ note }}</span></li>
-        {%- endfor %}
-      </ul>
-    </section>
-    {%- endif %}
-
-    {%- if p.habits %}
-    <section class="s-sec d-pn" data-o="habit" style="--at:1180ms">
-      <h2>{% if p.habits|length == 1 and p.habits[0].challenge %}{{ p.habits[0].challenge }}{% else %}Habits{% endif %}</h2>
-      <div data-region="habits">
-      {%- for h in p.habits %}
-      <div class="s-habit" style="--i:{{ loop.index0 }}" data-habit="{{ h.id }}" data-first="{{ h.first }}">
-        <div class="s-habit-top">
-          <div>
-            <p class="s-habit-name">{{ h.name }}</p>
-            <p class="s-habit-meta" data-live="meta:{{ h.id }}">{{ m.habit_meta(h) }}</p>
-          </div>
-          <div class="s-answers">
-            {{ m.seg(h, h.today, h.status, "today") }}
-            {%- if h.yesterday_missed %}
-            <span class="s-seg-label">Yesterday is not answered</span>
-            {{ m.seg(h, h.yesterday, "missed", "yesterday", small=true) }}
-            {%- endif %}
-          </div>
-        </div>
-        <div class="ruler" aria-hidden="true">{% for t in h.ticks %}<i class="{{ t }}{% if loop.index0 == h.today_index %} today{% endif %}" style="--i:{{ loop.index0 }}"></i>{% endfor %}</div>
-        <p class="ruler-key"><span>{{ h.first_label }}</span><span data-ruler-read data-live="streak:{{ h.id }}">{{ m.streak(h) }}</span><span>{{ h.last_label }}</span></p>
-      </div>
-      {%- endfor %}
-      </div>
-    </section>
-    {%- endif %}
-
-    {%- set c = p.commits %}
-    <section class="s-sec d-pn" data-o="commits" style="--at:1260ms">
-      <div data-region="commits">
-      <div class="s-sec-head"><h2>Commits</h2><p><span class="cg-year">{{ c.year }}</span><span class="cg-half">{{ c.half }}</span></p></div>
-      <div class="cg" role="img" aria-label="{{ c.year }} {{ c.today.read }}">
-        {%- for w in c.weeks %}
-        <div class="cg-week{% if w.older %} older{% endif %}" style="--w:{{ loop.index0 }}"><span class="cg-m">{{ w.month }}</span>
-          {%- for d in w.days %}<i class="cg-d{% if d.today %} today{% endif %}" data-l="{{ d.level }}" data-cg="{{ d.read }}"></i>{% endfor -%}
-        </div>
-        {%- endfor %}
-      </div>
-      <div class="cg-foot">
-        <p class="cg-read"><i class="cg-d" data-l="{{ c.today.level }}"></i><span data-cg-read>{{ c.today.read }}</span></p>
-        <p class="cg-key" aria-hidden="true">Fewer{% for l in range(5) %}<i class="cg-d" data-l="{{ l }}"></i>{% endfor %}More</p>
-      </div>
-      </div>
-    </section>
-  </div>
-
-  {%- set w = p.wide %}
-  <div class="d-pod d-xl">
-    <section class="s-sec d-pn grow" data-o="week" style="--at:620ms">
-      <div class="s-sec-head"><h2>This week</h2><p>7 lived days</p></div>
-      <div class="d-body" data-region="week">
-        <div class="d-week">
-          {%- for d in w.week %}
-          <div class="week-day" style="--i:{{ loop.index0 }}">
-            <p class="week-name">{{ "Today" if loop.first else d.short }}</p>
-            {{ m.line(d.line, at=700 + loop.index0 * 70, small=true, name=m.cap(d.name) ~ " " ~ d.date) }}
-            <p class="week-total num">{% if d.active %}{{ d.active }}{% else %}<span class="s-none">–</span>{% endif %}</p>
-          </div>
-          {%- endfor %}
-        </div>
-      </div>
-      <p class="line-read d-foot"><b class="read-t num"></b><span class="read-l">Point at a line to read it.</span></p>
-    </section>
-    <section class="s-sec d-pn" data-o="apps" style="--at:760ms">
-      <div class="s-sec-head"><h2>Apps</h2><p>today</p></div>
-      <div class="d-body" data-region="apps">{{ m.shares(w.apps, "No time in apps yet today.") }}</div>
-    </section>
-    <section class="s-sec d-pn" data-o="sites" style="--at:840ms">
-      <div class="s-sec-head"><h2>Sites</h2><p>today</p></div>
-      <div class="d-body" data-region="sites">{{ m.shares(w.sites, "No time on sites yet today.") }}</div>
-    </section>
-  </div>
-
-  <div class="d-pod d-xr">
-    <section class="s-sec d-pn grow" data-o="ai30" style="--at:640ms">
-      <div class="s-sec-head"><h2>AI, 30 days</h2><p data-region="ai30-n"><span class="num">{{ w.week_cost }}</span> in 7 days</p></div>
-      <div class="d-body d-chart" data-region="ai30">
-        <div class="bars" data-bars>
-          {%- for b in w.bars %}<span class="bar{% if b.week %} week{% endif %}{% if b.today %} today{% endif %}" style="--h:{{ b.height }}; --i:{{ loop.index0 }}" data-date="{{ b.date }}" data-cost="{{ b.cost }}" data-tokens="{{ b.tokens }}"><i></i><span class="sr">{{ b.date }}: {{ b.cost }}</span></span>{% endfor -%}
-        </div>
-        <div class="bar-days" aria-hidden="true">{% for b in w.bars %}<span{% if b.monday %} class="mon"{% endif %}>{{ b.short }}</span>{% endfor %}</div>
-        <p class="bar-read"><span data-bar-read>{{ w.peak }}</span></p>
-      </div>
-    </section>
-    <section class="s-sec d-pn" data-o="models" style="--at:720ms">
-      <div class="s-sec-head"><h2>Models</h2><p>today, by tokens</p></div>
-      <div class="d-body" data-region="models">
-      {%- if w.models %}
-      <ul class="d-models s-list">
-        {%- for r in w.models %}
-        <li class="s-row" style="--i:{{ loop.index0 }}"><span class="d-mt"><span>{{ r.model }}</span><small>{{ r.via }}</small></span>{{ m.share(r.width, "outside") }}<span class="num s-qv">{{ r.tokens }}</span></li>
-        {%- endfor %}
-      </ul>
-      {%- else %}
-      <p class="s-empty">No AI used yet today.</p>
-      {%- endif %}
-      </div>
-    </section>
-    <section class="s-sec d-pn" data-o="moved" style="--at:800ms">
-      <div class="s-sec-head"><h2>Projects that moved</h2><p>7 days</p></div>
-      <div class="d-body" data-region="moved">
-      {%- if w.moved %}
-      <ul class="d-moved s-list">
-        {%- for i in w.moved %}
-        <li class="s-row" style="--i:{{ loop.index0 }}" data-key="{{ i.key }}"><span class="s-proj" style="--c:var(--{{ i.area }})">{% if i.note %}<a class="p-note" href="{{ i.note }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</span><span class="num s-when">{{ i.time or "–" }}</span><span class="num s-qv">{{ i.cost or "–" }}</span></li>
-        {%- endfor %}
-      </ul>
-      {%- else %}
-      <p class="s-empty">Nothing moved in the last 7 days.</p>
-      {%- endif %}
-      </div>
-    </section>
+  {%- endfor %}
+  {#- Hidden panels are drawn too, out of sight, so arranging can bring one back before it is saved. #}
+  <div class="d-hidden" data-area="hidden" hidden>
+    {%- for name in p.layout.hidden %}
+    {%- set panel = {"name": name, "size": "m"} %}
+    {% include "panels/" ~ name ~ ".html" %}
+    {%- endfor %}
   </div>
 </div>
+<script type="application/json" id="layout-data">{{ {"layout": p.layout, "names": p.layout_names}|tojson }}</script>
 {% endblock %}

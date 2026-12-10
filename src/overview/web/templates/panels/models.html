@@ -1,0 +1,15 @@
+{%- set w = p.wide %}
+<section class="s-sec d-pn" data-o="models" data-size="{{ panel.size }}" style="--at:720ms">
+  <div class="s-sec-head"><h2>Models</h2><p>today, by tokens</p></div>
+  <div class="d-body" data-region="models">
+  {%- if w.models %}
+  <ul class="d-models s-list">
+    {%- for r in w.models %}
+    <li class="s-row" style="--i:{{ loop.index0 }}"><span class="d-mt"><span>{{ r.model }}</span><small>{{ r.via }}</small></span>{{ m.share(r.width, "outside") }}<span class="num s-qv">{{ r.tokens }}</span></li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="s-empty">No AI used yet today.</p>
+  {%- endif %}
+  </div>
+</section>

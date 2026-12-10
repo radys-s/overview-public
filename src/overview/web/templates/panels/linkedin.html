@@ -1,0 +1,15 @@
+{%- set li = p.linkedin %}
+<section class="s-sec d-pn" data-o="linkedin" data-size="{{ panel.size }}" style="--at:1080ms">
+  <div class="s-sec-head"><h2><a class="d-out" href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5h5.5V8M9.5 2.5 2.5 9.5"/></svg></a></h2><p data-region="linkedin-n">{% if li.new %}<span class="num">{{ li.new }}</span> new{% endif %}</p></div>
+  <div class="d-body" data-region="linkedin">
+  {%- if li.rows %}
+  <ul class="d-li s-list">
+    {%- for r in li.rows %}
+    <li class="s-row{% if r.unread %} is-unread{% endif %}" style="--i:{{ loop.index0 }}">{% call m.opens(r.link) %}<small>{{ r.kind }}</small><span>{{ r.text }}</span>{% endcall %}<span class="d-when">{{ r.when }}</span>{% if r.unread %}<span class="sr">, new</span>{% endif %}</li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="s-empty">Nothing from LinkedIn in the last two weeks.</p>
+  {%- endif %}
+  </div>
+</section>

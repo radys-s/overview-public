@@ -1,26 +1,34 @@
-<img src="assets/readme/hero.svg" width="100%" alt="Overview's Today page headline: $5.76 of AI at API prices so far today, yesterday came to $16.99. 3 h 05 min at the computer, 2 h 14 min of it on projects, 1 commit.">
+<img src="assets/readme/hero.svg" width="100%" alt="Overview's Today page headline: $5.83 of AI at API prices so far today, yesterday came to $2.44. 5 h 19 min at the computer, 4 h 12 min of it on projects, 4 commits.">
 
 A local dashboard of where your computer time, AI tokens and money go, per project.
 Everything it reads stays in one SQLite file on your machine; nothing is sent anywhere.
 
 [Try it with invented data](#try-it-with-invented-data) · [Install](#use-it) · [What it reads](#what-it-reads)
 
-## Six pages
+## Seven pages
 
 | Page | What it answers |
 |---|---|
 | **Today** | What did today cost, and where did the hours go? Around it: mail to answer, school dates, plan quota, tasks, habits and a year of commits. |
+| **Plan** | What is left to do? Tasks, goals and challenges in one list, as a table or a board. |
 | **Time** | Where did the last seven days go, by project, app, site and group, and what is not sorted yet? |
 | **AI** | What would the last 30 days of tokens cost at API prices, by project and model, and how much of each plan window is left? |
 | **Projects** | Which projects moved in the last seven days, and which stood still? |
 | **News** | What is new in my feeds since I last looked? Ten newest per kind. |
 | **Me** | How far am I from each goal, and is this week ahead of the last? Plus records. |
 
-![The Today page at 1600 px, filled with the invented demo data](screenshots/today.png)
+![The Today page on a 2560 px monitor, filled with the invented demo data: the week, tasks, the day's AI cost, mail, 30 days of AI spend, models, projects, plan quota, habits and half a year of commits](screenshots/today-wide.png)
 
-| Time | News | Me | Phone |
+Today fits one screen at any width: from 2200 px it adds the week, apps and sites, mail,
+30 days of AI, models and projects; a laptop keeps the core; a phone stacks it.
+
+| Plan | Time | AI | Projects |
 |---|---|---|---|
-| ![Time](screenshots/time.png) | ![News](screenshots/news.png) | ![Me](screenshots/me.png) | ![Today on a phone](screenshots/phone.png) |
+| ![Plan](screenshots/plan.png) | ![Time](screenshots/time.png) | ![AI](screenshots/ai.png) | ![Projects](screenshots/projects.png) |
+
+| News | Me | Laptop | Phone |
+|---|---|---|---|
+| ![News](screenshots/news.png) | ![Me](screenshots/me.png) | ![Today at 1600 px](screenshots/today.png) | ![Today on a phone](screenshots/phone.png) |
 
 ## What it reads
 

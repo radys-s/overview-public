@@ -10,13 +10,14 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from overview import daily, days, db, habits, pages, reports, tasks, web
+from overview import daily, days, db, habits, layout, pages, reports, tasks, web
 from overview.collectors import iso
 from overview.config import Config
 
@@ -48,6 +49,10 @@ class TaskIn(BaseModel):
 
 class TaskChange(BaseModel):
     due: date | None
+
+
+class TaskStatus(BaseModel):
+    status: str
 
 
 class HabitAnswer(BaseModel):
@@ -186,6 +191,14 @@ def create_app(
             following = _task_call(lambda: tasks.done(conn, task_id, now(), lived_today()))
         return {"next_id": following}
 
+    @app.put("/api/tasks/{task_id}/status")
+    def task_status(task_id: int, body: TaskStatus) -> dict:
+        with closing(db.connect(cfg.db_path)) as conn:
+            following = _task_call(
+                lambda: tasks.set_status(conn, task_id, body.status, now(), lived_today())
+            )
+        return {"id": task_id, "status": body.status, "next_id": following}
+
     @app.patch("/api/tasks/{task_id}")
     def task_move(task_id: int, body: TaskChange) -> dict:
         with closing(db.connect(cfg.db_path)) as conn:
@@ -197,6 +210,24 @@ def create_app(
         with closing(db.connect(cfg.db_path)) as conn:
             _task_call(lambda: tasks.drop(conn, task_id))
         return Response(status_code=204)
+
+    @app.get("/api/layout")
+    def layout_read() -> dict:
+        with closing(db.connect(cfg.db_path)) as conn:
+            return {"layout": layout.load(conn), **layout.describe()}
+
+    @app.put("/api/layout")
+    def layout_save(body: Annotated[dict, Body()]) -> dict:
+        with closing(db.connect(cfg.db_path)) as conn:
+            try:
+                return {"layout": layout.save(conn, body, now())}
+            except layout.LayoutError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.delete("/api/layout")
+    def layout_reset() -> dict:
+        with closing(db.connect(cfg.db_path)) as conn:
+            return {"layout": layout.reset(conn)}
 
     @app.get("/api/bar")
     def bar() -> dict:

@@ -12,7 +12,7 @@ from overview.api import create_app
 from overview.config import Config
 
 NOW = datetime(2026, 12, 4, 15, 0, tzinfo=UTC)
-PAGES = ("/", "/time", "/ai", "/projects", "/news", "/me")
+PAGES = ("/", "/plan", "/time", "/ai", "/projects", "/news", "/me")
 
 
 @pytest.fixture
@@ -145,3 +145,37 @@ def test_a_mail_opens_its_conversation_in_gmail_from_the_panel_and_from_needs_yo
     assert f'<a class="d-mt" {opens}><b>Jana</b><span>Lunch?</span></a>' in page
     assert f'<a class="p-note" {opens}>Jana: Lunch?</a>' in page
     assert '<span class="d-mt"><b>Old server</b><span>No link</span></span>' in page
+
+
+def test_today_places_its_panels_from_the_stored_layout(client):
+    lay = client.get("/api/layout").json()["layout"]
+    lay["areas"]["strip"].insert(0, lay["areas"]["l"].pop())  # needs into the bottom row
+    lay["areas"]["strip"][0]["size"] = "s"
+    lay["hidden"].append(lay["areas"]["r"].pop()["name"])  # linkedin
+    assert client.put("/api/layout", json=lay).status_code == 200
+    page = client.get("/").text
+    strip = page.split('data-area="strip"')[1].split('data-area="xl"')[0]
+    assert strip.index('data-o="needs" data-size="s"') < strip.index('data-o="quota"')
+    # A hidden panel waits out of sight, so arranging can bring it back before a save.
+    placed, tucked = page.split('data-area="hidden" hidden>')
+    assert 'data-o="linkedin"' not in placed and 'data-o="linkedin"' in tucked
+    assert client.put("/api/layout", json={"areas": {"l": "x"}}).status_code == 422
+    client.delete("/api/layout")
+    assert 'data-o="linkedin" data-size="m"' in client.get("/").text
+
+
+def test_today_groups_tasks_by_status_and_keeps_what_was_done_today(client, conn):
+    first = client.post("/api/tasks", json={"text": "Essay @today"}).json()["id"]
+    assert 'class="s-group"' not in client.get("/").text  # one group needs no headings
+
+    second = client.post("/api/tasks", json={"text": "Lab report"}).json()["id"]
+    third = client.post("/api/tasks", json={"text": "Call grandma"}).json()["id"]
+    client.put(f"/api/tasks/{second}/status", json={"status": "working"})
+    client.put(f"/api/tasks/{third}/status", json={"status": "done"})
+
+    page = client.get("/").text
+    groups = re.findall(r'data-group="(\w+)"', page)
+    rows = re.findall(r'data-id="(\d+)" data-status="(\w+)"', page)
+    assert groups == ["working", "todo", "done"]
+    assert rows == [(str(second), "working"), (str(first), "todo"), (str(third), "done")]
+    assert 'aria-label="Working on it: change the status of Lab report"' in page

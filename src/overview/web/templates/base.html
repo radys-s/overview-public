@@ -16,8 +16,10 @@
    Today in a lived day, a short one otherwise, none when moving between pages or when the
    system asks for less motion. app.js ends it and remembers the day. */
 (function () {
-  var html = document.documentElement, full = false;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  var html = document.documentElement, full = false, still = false;
+  // A page read again after its layout changed shows itself at once.
+  try { still = sessionStorage.getItem("overview.still") === "1"; sessionStorage.removeItem("overview.still"); } catch (e) {}
+  if (still || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     html.classList.remove("entering");
     html.dataset.opening = "none";
     return;
@@ -57,6 +59,7 @@
     </a>
     {%- endif %}
     <p class="s-read" data-region="read"><span class="s-live{% if p.sources.failing %} is-failing{% endif %}" aria-hidden="true"></span><span class="s-tts" aria-hidden="true">{% for name in p.sources.names %}<i class="{{ 'fail' if name in p.sources.failing else 'ok' }}" style="--i:{{ loop.index0 }}" title="{{ name }}"></i>{% endfor %}</span>Read at&nbsp;<span class="num" data-live="read-at">{{ p.read_at }}</span>. {{ p.sources.text }}</p>
+    {% block tools %}{% endblock %}
   </header>
   <div class="s-topline" data-enter="draw" style="--at:60ms; --dur:900ms"></div>
   <main{% if p.page != "today" %} data-region="main"{% endif %}>

@@ -1,0 +1,11 @@
+{%- set w = p.wide %}
+<section class="s-sec d-pn grow" data-o="ai30" data-size="{{ panel.size }}" style="--at:640ms">
+  <div class="s-sec-head"><h2>AI, 30 days</h2><p data-region="ai30-n"><span class="num">{{ w.week_cost }}</span> in 7 days</p></div>
+  <div class="d-body d-chart" data-region="ai30">
+    <div class="bars" data-bars>
+      {%- for b in w.bars %}<span class="bar{% if b.week %} week{% endif %}{% if b.today %} today{% endif %}" style="--h:{{ b.height }}; --i:{{ loop.index0 }}" data-date="{{ b.date }}" data-cost="{{ b.cost }}" data-tokens="{{ b.tokens }}"><i></i><span class="sr">{{ b.date }}: {{ b.cost }}</span></span>{% endfor -%}
+    </div>
+    <div class="bar-days" aria-hidden="true">{% for b in w.bars %}<span{% if b.monday %} class="mon"{% endif %}>{{ b.short }}</span>{% endfor %}</div>
+    <p class="bar-read"><span data-bar-read>{{ w.peak }}</span></p>
+  </div>
+</section>

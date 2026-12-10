@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Plan · Overview{% endblock %}
+
+{% macro check(r) -%}
+{%- if r.kind == "task" %}<label class="p-check"><input type="checkbox" data-done aria-label="Done: {{ r.name }}"><span class="s-box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg></span></label>
+{%- else %}<span class="p-dot" aria-hidden="true"></span>{% endif %}
+{%- endmacro %}
+
+{% macro kind(r) -%}
+<span class="chip p-kind" style="--c:var(--{{ 'kept' if r.kind == 'challenge' else (r.area if r.kind == 'goal' else 'ink-3') }})">{{ r.kind|capitalize }}</span>
+{%- endmacro %}
+
+{% macro progress(r) -%}
+<span class="p-prog">{%- if r.share is not none %}<span class="s-share" style="--c:var(--{{ 'kept' if r.kind == 'challenge' else 'mark' }})"><i style="--v:{{ r.share }}"></i></span>{% endif %}{% if r.progress %}<span class="num">{{ r.progress }}</span>{% endif %}</span>
+{%- endmacro %}
+
+{% block content %}
+<section class="s-head">
+  <p class="s-date" data-enter="rise" style="--at:140ms"><span>Tasks, goals and challenges in one list</span><span>Tasks are added on Today or here</span></p>
+</section>
+
+<section class="s-sec p-plan" style="--at:420ms" data-todo data-tomorrow="{{ p.tomorrow }}" data-view="table">
+  <div class="s-sec-head"><h2>Plan</h2>
+    <div class="p-views" role="group" aria-label="View">
+      <button type="button" data-view-set="table" aria-pressed="true">Table</button><button type="button" data-view-set="board" aria-pressed="false">Board</button>
+    </div>
+  </div>
+  <form class="s-add" data-add autocomplete="off">
+    <label class="sr" for="plan-new">New task</label>
+    <input id="plan-new" name="text" maxlength="300" enterkeyhint="done" placeholder="New task: Hand in notes #project @thu">
+  </form>
+  <p class="s-hint" data-hint role="status"></p>
+  <div data-region="plan">
+  {%- if not p.rows %}
+  <p class="s-empty">Nothing planned yet. Add a task above, or goals and challenges in the config.</p>
+  {%- else %}
+  <div class="p-table-wrap">
+    <ul class="p-table s-tasks">
+      <li class="p-th" aria-hidden="true"><span>Name</span><span>Type</span><span>Project</span><span>Due</span><span>Progress</span></li>
+      {%- for r in p.rows %}
+      <li class="s-row"{% if r.id %} data-id="{{ r.id }}"{% endif %} style="--i:{{ loop.index0 }}">
+        {{ check(r) }}<span class="p-name">{{ r.name }}</span>{{ kind(r) }}<span class="p-proj">{{ r.project or "" }}</span><span class="p-due{% if r.when == 'overdue' %} is-overdue{% elif r.when == 'today' %} is-today{% endif %}">{{ r.due_word }}</span>{{ progress(r) }}
+      </li>
+      {%- endfor %}
+    </ul>
+  </div>
+  <div class="p-board">
+    {%- for c in p.columns %}
+    <div class="p-col">
+      <h3>{{ c.label }} <span class="num">{{ c.rows|length }}</span></h3>
+      {%- if c.rows %}
+      <ul class="p-cards s-tasks">
+        {%- for r in c.rows %}
+        <li{% if r.id %} data-id="{{ r.id }}"{% endif %}>
+          {%- if r.kind == "task" %}<label><input type="checkbox" data-done aria-label="Done: {{ r.name }}"><span class="s-box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg></span><span class="p-name">{{ r.name }}</span></label>
+          {%- else %}<span class="p-name">{{ r.name }}</span>{% endif %}
+          <span class="p-meta">{%- if r.project %}<span class="chip" style="--c:var(--{{ r.area }})">{{ r.project }}</span>{% endif %}{% if r.kind != "task" %}{{ progress(r) }}{% elif r.due_word %}<span class="p-due{% if r.when == 'overdue' %} is-overdue{% elif r.when == 'today' %} is-today{% endif %}">{{ r.due_word }}</span>{% endif %}</span>
+        </li>
+        {%- endfor %}
+      </ul>
+      {%- else %}
+      <p class="p-empty">Nothing here.</p>
+      {%- endif %}
+    </div>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  </div>
+</section>
+{% endblock %}

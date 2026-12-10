@@ -62,11 +62,17 @@
 {%- endmacro %}
 
 {% macro task(t, i) -%}
-<li class="s-row" style="--i:{{ i }}" data-id="{{ t.id }}"{% if t.project %} data-key="{{ t.project }}"{% endif %}>
-  <label><input type="checkbox" data-done><span class="s-box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg></span><span class="s-t"><span class="s-title">{{ t.title }}</span>
-  {%- if t.project or t.repeat %}<small{% if t.project %} style="--c:var(--{{ t.area or 'outside' }})"{% endif %}>{{ t.project or "" }}{% if t.project and t.repeat %} · {% endif %}{{ t.repeat or "" }}</small>{% endif %}</span></label>
+{%- set word = {"todo": "Not started", "working": "Working on it", "done": "Done"}[t.status] %}
+<li class="s-row" style="--i:{{ i }}" data-id="{{ t.id }}" data-status="{{ t.status }}"{% if t.repeat %} data-repeat="{{ t.repeat }}"{% endif %}{% if t.project %} data-key="{{ t.project }}"{% endif %}>
+  <div class="s-tl"><button type="button" class="s-st" data-status-pick aria-haspopup="menu" aria-label="{{ word }}: change the status of {{ t.title }}">{{ status_glyph() }}</button><span class="s-t"><span class="s-title">{{ t.title }}</span>
+  {%- if t.project or t.repeat %}<small{% if t.project %} style="--c:var(--{{ t.area or 'outside' }})"{% endif %}>{{ t.project or "" }}{% if t.project and t.repeat %} · {% endif %}{{ t.repeat or "" }}</small>{% endif %}</span></div>
   <span class="s-end"><span class="s-due{% if t.when == 'overdue' %} is-overdue{% endif %}">{{ t.due }}</span><span class="s-acts"><button type="button" data-act="move">Tomorrow</button><button type="button" data-act="drop">Drop</button></span></span>
 </li>
+{%- endmacro %}
+
+{# The status of a task as one glyph: an empty ring, a ring half full, a full ring with a tick. #}
+{% macro status_glyph() -%}
+<svg viewBox="0 0 18 18" aria-hidden="true"><circle class="st-ring" cx="9" cy="9" r="7.2"/><path class="st-half" d="M9 4.6a4.4 4.4 0 0 1 0 8.8z"/><path class="st-tick" d="M5.4 9.2l2.4 2.4 4.8-5"/></svg>
 {%- endmacro %}
 
 {% macro seg(h, day, status, word, small=false) -%}

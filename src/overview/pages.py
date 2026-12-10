@@ -17,7 +17,7 @@ from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from pathlib import Path, PurePosixPath
 
-from overview import daily, days, habits, me, reports, rules, school, tasks
+from overview import daily, days, habits, layout, me, plan, reports, rules, school, tasks
 from overview.collectors import SPAN_STAMP, ical, iso, mail, news, vault
 from overview.config import Goal
 from overview.daily import duration
@@ -48,6 +48,7 @@ SCHOOL_AHEAD = timedelta(days=14)
 ASSIGNMENT_BEHIND = timedelta(days=7)
 LINK_SCHEMES = ("https://", "http://")
 TASKS_SHOWN = 12
+DONE_SHOWN = 5
 NEWS_SHOWN = 5
 NEWS_BAND = 14
 MAIL_SHOWN = 40
@@ -277,6 +278,7 @@ def quota_alerts(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = No
             {
                 "key": "|".join(where),
                 "name": name,
+                "window": row["window_name"],
                 "state": state,
                 "used": used,
                 "when": f"resets {_local(resets, tz, '%a %H:%M')}",
@@ -492,24 +494,27 @@ def _due_word(due: date | None, today: date) -> str:
 
 
 def task_rows(conn: sqlite3.Connection, today: date) -> dict:
-    """Open tasks, most urgent first, as many as fit, and how many more there are."""
+    """Open tasks, most urgent first, as many as fit, how many more there are, and the
+    last ones done today."""
     projects = _project_areas(conn)
-    rows = []
-    for t in tasks.open_tasks(conn, today):
+
+    def row(t: dict) -> dict:
         due = date.fromisoformat(t["due_day"]) if t["due_day"] else None
         project = t["project"]
-        rows.append(
-            {
-                "id": t["id"],
-                "title": t["title"],
-                "project": project,
-                "area": area_of(projects[project][1]) if project in projects else None,
-                "when": t["when"],
-                "due": _due_word(due, today),
-                "repeat": t["repeat"],
-            }
-        )
-    return {"rows": rows[:TASKS_SHOWN], "more": max(0, len(rows) - TASKS_SHOWN)}
+        return {
+            "id": t["id"],
+            "title": t["title"],
+            "project": project,
+            "area": area_of(projects[project][1]) if project in projects else None,
+            "when": t.get("when"),
+            "due": "" if t["status"] == "done" else _due_word(due, today),
+            "repeat": t["repeat"],
+            "status": t["status"],
+        }
+
+    rows = [row(t) for t in tasks.open_tasks(conn, today)]
+    done = [row(t) for t in tasks.done_on(conn, today)][-DONE_SHOWN:]
+    return {"rows": rows[:TASKS_SHOWN], "more": max(0, len(rows) - TASKS_SHOWN), "done": done}
 
 
 def habit_rows(conn: sqlite3.Connection, today: date, tz: tzinfo | None = None) -> list[dict]:
@@ -560,7 +565,12 @@ def quota_rows(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None
     for row in reports.quota_status(conn, iso(now)):
         plan = plans.setdefault(
             (row["provider"], row["account"]),
-            {"name": _plan_name(row["provider"], row["account"]), "week": None, "notes": []},
+            {
+                "name": _plan_name(row["provider"], row["account"]),
+                "week": None,
+                "session": None,
+                "notes": [],
+            },
         )
         resets = _resets(row)
         used = row["used_percent"] if resets else 0.0
@@ -576,6 +586,12 @@ def quota_rows(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None
             }
         else:
             until = f" until {_local(resets, tz, '%H:%M')}" if resets and used else ""
+            if row["window_name"] == "session":
+                plan["session"] = {
+                    "used": round(used, 1),
+                    "hot": used >= QUOTA_HOT,
+                    "title": f"5-hour window {percent(used)}{until}",
+                }
             plan["notes"].append(
                 f"{_window_word(row['window_name']).capitalize()} {percent(used)}{until}"
             )
@@ -993,6 +1009,8 @@ def today(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> 
         "mail": mail_panel(conn, now, tz),
         "linkedin": linkedin_panel(conn, now, tz),
         "wide": wide_panels(conn, now, day, tz),
+        "layout": layout.load(conn),
+        "layout_names": layout.describe(),
     }
 
 
@@ -1139,6 +1157,45 @@ def me_page(
         "goal_rows": rows,
         "week": this_week,
         "records": me.records(conn, now, tz),
+    }
+
+
+PLAN_COLUMNS = (
+    ("today", "Today"),
+    ("week", "This week"),
+    ("running", "Running"),
+    ("later", "Later"),
+)
+
+
+def plan_page(
+    conn: sqlite3.Connection, now: datetime, goals: Sequence[Goal] = (), tz: tzinfo | None = None
+) -> dict:
+    """Everything planned as one list: tasks, goals and challenges, for a table and a board."""
+    today = days.lived_day(now, tz)
+    rows = []
+    for item in plan.items(conn, goals, now, tz):
+        due = item["due"]
+        rows.append(
+            {
+                **item,
+                "area": area_of(item["area"]),
+                "due_word": _due_word(due, today)
+                if item["kind"] == "task"
+                else (due.strftime("%-d %b") if due else ""),
+                "share": None if item["share"] is None else round(item["share"] * 100, 1),
+            }
+        )
+    return {
+        "page": "plan",
+        "read_at": _local(now, tz, "%H:%M"),
+        "sources": source_state(conn),
+        "tomorrow": (today + timedelta(days=1)).isoformat(),
+        "rows": rows,
+        "columns": [
+            {"key": key, "label": label, "rows": [r for r in rows if r["group"] == key]}
+            for key, label in PLAN_COLUMNS
+        ],
     }
 
 

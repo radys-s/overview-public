@@ -204,7 +204,7 @@ def test_today_on_an_empty_database(conn, now):
     assert page["sources"]["text"] == "No source has run yet."
     assert page["calendar"] == "No events in the calendar today"
     assert page["line"]["segments"] == [] and page["ledger"]["rows"] == []
-    assert page["tasks"] == {"rows": [], "more": 0}
+    assert page["tasks"] == {"rows": [], "more": 0, "done": []}
     assert page["needs"] == page["habits"] == page["quota"] == []
     assert page["evening"] is False
     assert page["commits"]["today"] == {"level": 0, "read": "No commits yet today."}
@@ -538,3 +538,34 @@ def test_the_bar_counts_what_needs_you_and_presses_for_mail_and_school_work_due(
     crowded = pages.bar(conn, now, UTC)
     assert crowded["count"] == 9 and crowded["lines"][-1] == "and 3 more"
     assert len(crowded["lines"]) == 7
+
+
+def test_plan_page_lists_tasks_goals_and_board_columns(conn, now):
+    from overview.config import Goal
+
+    tasks.add(conn, "Write it", now, due=now.date())
+    page = pages.plan_page(conn, now, [Goal("Finals", day=now.date() + timedelta(days=10))], UTC)
+
+    assert [(r["kind"], r["name"], r["due_word"]) for r in page["rows"]] == [
+        ("task", "Write it", "today"),
+        ("goal", "Finals", "14 Dec"),
+    ]
+    assert [(c["key"], len(c["rows"])) for c in page["columns"]] == [
+        ("today", 1),
+        ("week", 0),
+        ("running", 1),
+        ("later", 0),
+    ]
+
+
+def test_quota_rows_carry_the_five_hour_window_for_the_hairline(conn, now):
+    quota(conn, "claude", "A", "session", 300, 88.0, "2026-12-04T16:00:00Z")
+    quota(conn, "claude", "A", "weekly", 10080, 40.0, "2026-12-07T10:00:00Z")
+    quota(conn, "codex", "default", "weekly", 10080, 40.0, "2026-12-05T01:00:00Z")
+    rows = {r["name"]: r for r in pages.quota_rows(conn, now, UTC)}
+    assert rows["Claude A"]["session"] == {
+        "used": 88.0,
+        "hot": True,
+        "title": "5-hour window 88% until 16:00",
+    }
+    assert rows["Codex"]["session"] is None

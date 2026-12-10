@@ -143,10 +143,7 @@ def test_worktree_root_falls_back_to_a_unique_name_match(conn, tmp_path):
     seed_projects(conn, cfg, no_remote)
 
     worktrees = tmp_path / "worktrees"
-    assert (
-        projects.resolve_path(conn, worktrees / "Acme" / "gone")
-        == (slugs(conn)["acme"]["id"])
-    )
+    assert projects.resolve_path(conn, worktrees / "Acme" / "gone") == (slugs(conn)["acme"]["id"])
     assert projects.resolve_path(conn, worktrees / "twin" / "gone") is None
     assert projects.resolve_path(conn, worktrees / "unknown" / "gone") is None
 

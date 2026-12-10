@@ -133,6 +133,31 @@ def done(conn: sqlite3.Connection, task_id: int, now: datetime, today: date) -> 
     return following
 
 
+STATUSES = ("todo", "working", "done")
+
+
+def set_status(
+    conn: sqlite3.Connection, task_id: int, status: str, now: datetime, today: date
+) -> int | None:
+    """Put a task in to do, working on it or done; done returns its next occurrence's id.
+
+    A done task goes back to to do or working on it, unless it repeats: its next
+    occurrence is already planned, so reopening it would leave the same task twice.
+    """
+    if status not in STATUSES:
+        raise TaskError(f"status must be one of {', '.join(STATUSES)}, got {status!r}")
+    if status == "done":
+        return done(conn, task_id, now, today)
+    task = _get(conn, task_id)
+    if task["done_day"] is not None and task["repeat"]:
+        raise TaskError("a repeating task cannot be reopened: its next one is already planned")
+    conn.execute(
+        "UPDATE tasks SET started_at = ?, done_at = NULL, done_day = NULL WHERE id = ?",
+        (iso(now) if status == "working" else None, task_id),
+    )
+    return None
+
+
 def move(conn: sqlite3.Connection, task_id: int, due: date | None) -> None:
     _get(conn, task_id)
     conn.execute(
@@ -146,8 +171,8 @@ def drop(conn: sqlite3.Connection, task_id: int) -> None:
 
 
 _COLUMNS = (
-    "SELECT t.id, t.title, t.due_day, t.repeat, t.done_day, p.slug AS project, p.name AS"
-    " project_name FROM tasks t LEFT JOIN projects p ON p.id = t.project_id"
+    "SELECT t.id, t.title, t.due_day, t.repeat, t.done_day, t.started_at, p.slug AS project,"
+    " p.name AS project_name FROM tasks t LEFT JOIN projects p ON p.id = t.project_id"
 )
 
 
@@ -169,10 +194,12 @@ def open_tasks(conn: sqlite3.Connection, today: date) -> list[dict]:
             if due == day
             else "later"
         )
-        out.append({**dict(row), "when": when})
+        out.append(
+            {**dict(row), "when": when, "status": "working" if row["started_at"] else "todo"}
+        )
     return out
 
 
 def done_on(conn: sqlite3.Connection, day: date) -> list[dict]:
     rows = conn.execute(_COLUMNS + " WHERE t.done_day = ? ORDER BY t.id", (day.isoformat(),))
-    return [dict(row) for row in rows]
+    return [{**dict(row), "status": "done"} for row in rows]

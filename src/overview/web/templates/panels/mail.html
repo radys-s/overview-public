@@ -1,0 +1,15 @@
+{%- set ml = p.mail %}
+<section class="s-sec d-pn" data-o="mail" data-size="{{ panel.size }}" style="--at:1000ms">
+  <div class="s-sec-head"><h2><a class="d-out" href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Mail<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5h5.5V8M9.5 2.5 2.5 9.5"/></svg></a></h2><p data-region="mail-n">{% if ml.unread %}<span class="num">{{ ml.unread }}</span> unread{% endif %}</p></div>
+  <div class="d-body" data-region="mail">
+  {%- if ml.rows %}
+  <ul class="d-mail s-list">
+    {%- for r in ml.rows %}
+    <li class="s-row{% if r.unread %} is-unread{% endif %}" style="--i:{{ loop.index0 }}"><i class="d-dot" aria-hidden="true"></i>{% call m.opens(r.link) %}<b>{{ r.who }}</b><span>{{ r.subject }}</span>{% endcall %}<span class="d-when">{{ r.when }}<small>{{ r.account }}</small></span>{% if r.unread %}<span class="sr">, unread</span>{% endif %}</li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="s-empty">No mail in the last two weeks.</p>
+  {%- endif %}
+  </div>
+</section>

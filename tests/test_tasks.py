@@ -121,6 +121,50 @@ def test_a_repeating_task_comes_back_on_its_next_day(conn, now, repeat, due, don
     )
 
 
+def status_of(conn, task_id):
+    open_ = {t["id"]: t["status"] for t in tasks.open_tasks(conn, TODAY)}
+    done = {t["id"]: t["status"] for t in tasks.done_on(conn, TODAY)}
+    return open_.get(task_id) or done.get(task_id)
+
+
+def test_a_task_goes_from_to_do_to_working_on_it_to_done_and_back(conn, now):
+    task = tasks.add(conn, "essay", now, due=TODAY)
+    assert status_of(conn, task) == "todo"
+
+    tasks.set_status(conn, task, "working", now, TODAY)
+    assert status_of(conn, task) == "working"
+
+    assert tasks.set_status(conn, task, "done", now, TODAY) is None
+    assert status_of(conn, task) == "done"
+
+    tasks.set_status(conn, task, "working", now, TODAY)
+    assert status_of(conn, task) == "working"
+    assert tasks.done_on(conn, TODAY) == []
+
+    tasks.set_status(conn, task, "todo", now, TODAY)
+    assert status_of(conn, task) == "todo"
+
+
+def test_a_repeating_task_that_is_done_is_not_reopened(conn, now):
+    task = tasks.add(conn, "stretch", now, due=TODAY, repeat="daily")
+    tasks.set_status(conn, task, "working", now, TODAY)
+    following = tasks.set_status(conn, task, "done", now, TODAY)
+
+    with pytest.raises(tasks.TaskError, match="already planned"):
+        tasks.set_status(conn, task, "todo", now, TODAY)
+    assert status_of(conn, task) == "done"
+    assert (
+        conn.execute("SELECT started_at FROM tasks WHERE id = ?", (following,)).fetchone()[0]
+        is None
+    )
+
+
+def test_an_unknown_status_is_refused(conn, now):
+    task = tasks.add(conn, "x", now)
+    with pytest.raises(tasks.TaskError, match="status must be one of"):
+        tasks.set_status(conn, task, "blocked", now, TODAY)
+
+
 def test_a_task_can_be_moved_and_dropped(conn, now):
     task = tasks.add(conn, "call", now, due=TODAY)
     tasks.move(conn, task, date(2026, 12, 9))

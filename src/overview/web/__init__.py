@@ -22,6 +22,7 @@ HERE = Path(__file__).parent
 STATIC = HERE / "static"
 NAV = (
     ("today", "/", "Today"),
+    ("plan", "/plan", "Plan"),
     ("time", "/time", "Time"),
     ("ai", "/ai", "AI"),
     ("projects", "/projects", "Projects"),
@@ -72,6 +73,10 @@ def register(app: FastAPI, cfg: Config, now: Callable[[], datetime]) -> None:
     @app.get("/news", response_class=HTMLResponse)
     def news_view(request: Request):
         return render(request, pages.news_page)
+
+    @app.get("/plan", response_class=HTMLResponse)
+    def plan_view(request: Request):
+        return render(request, lambda conn, moment: pages.plan_page(conn, moment, cfg.goals))
 
     @app.get("/me", response_class=HTMLResponse)
     def me_view(request: Request):

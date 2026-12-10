@@ -18,7 +18,7 @@ from datetime import datetime, time, timedelta, tzinfo
 from html import escape
 
 from overview import days, habits, pages, tasks
-from overview.collectors import iso, mail
+from overview.collectors import ical, iso, mail
 
 QUIET_FROM, QUIET_TO = time(22, 0), time(7, 0)
 CLOSE_AT, HABITS_AT = time(18, 0), time(21, 0)
@@ -29,6 +29,10 @@ TOGETHER = 3
 PLAN_USED_UP = 99.5
 PLAN_UNUSED = 30.0
 KEEP = timedelta(days=60)
+# Away at least this long within one day, the return gets a "welcome back" notice, if it
+# is said within RETURN_FRESH of coming back.
+AWAY = timedelta(hours=2)
+RETURN_FRESH = timedelta(minutes=30)
 SHOWN_MS = 20_000
 GMAIL = "https://mail.google.com/"
 PRESSED = "default"
@@ -118,6 +122,10 @@ def day_notices(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None) -> l
 def plan_notices(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None) -> list[Notice]:
     notices = []
     for a in pages.quota_alerts(conn, now, tz):
+        # A 5-hour session fills several times a day and the agents switch accounts on
+        # their own; only week windows are worth interrupting for.
+        if a["window"] == "session":
+            continue
         key = (f"plan|{a['key']}",)
         if a["state"] == "full" and a["used"] >= PLAN_USED_UP:
             notices.append(Notice(key, f"{a['name']} is used up", f"It {a['when']}."))
@@ -129,6 +137,57 @@ def plan_notices(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None) -> 
     return notices
 
 
+def left_at(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None) -> datetime | None:
+    """When the person left before the latest absence of AWAY or more in today's lived day,
+    if they came back within RETURN_FRESH (or are still away). The first session of a day
+    is the morning's, so a day without an earlier session has none."""
+    start = days.day_start(days.lived_day(now, tz), tz)
+    rows = conn.execute(
+        "SELECT start_at, end_at FROM activity_spans WHERE end_at > ? AND start_at <= ?"
+        " ORDER BY start_at",
+        (iso(start), iso(now)),
+    ).fetchall()
+    found, last_end = None, None
+    for row in rows:
+        begin, end = datetime.fromisoformat(row[0]), datetime.fromisoformat(row[1])
+        if last_end is not None and begin - last_end >= AWAY:
+            found = (last_end, begin)
+        last_end = end if last_end is None else max(last_end, end)
+    if last_end is not None and now - last_end >= AWAY:
+        return last_end
+    if found and now - found[1] <= RETURN_FRESH:
+        return found[0]
+    return None
+
+
+def back_notices(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None) -> list[Notice]:
+    """ "Welcome back": what came in while away and what the rest of the day holds."""
+    left = left_at(conn, now, tz)
+    if left is None:
+        return []
+    today = days.lived_day(now, tz)
+    since = iso(left)
+    parts = []
+    mails = sum(r["received_at"] >= since for r in mail.waiting(conn, now))
+    if mails:
+        parts.append(f"{mails} new mail{'s' if mails != 1 else ''} to answer.")
+    due = sum(t["when"] in ("overdue", "today") for t in tasks.open_tasks(conn, today))
+    if due:
+        parts.append(f"{due} task{'s' if due != 1 else ''} due today.")
+    later = [
+        e
+        for e in ical.day_events(conn, today)
+        if not e["all_day"] and e["day"] == today.isoformat() and e["start_at"] > iso(now)
+    ]
+    if later:
+        begin = datetime.fromisoformat(later[0]["start_at"]).astimezone(tz)
+        parts.append(f"Next: {begin:%H:%M} {later[0]['title']}.")
+    if not parts:
+        return []
+    away = left.astimezone(tz)
+    return [Notice((f"back|{since}",), "Welcome back", f"Since {away:%H:%M}: " + " ".join(parts))]
+
+
 def due(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> list[Notice]:
     """What there is to say now and was not said yet."""
     said = {row[0] for row in conn.execute("SELECT notice_key FROM notices")}
@@ -137,7 +196,8 @@ def due(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> li
         keys = tuple(key for n in plans for key in n.keys)
         plans = [Notice(keys, f"{len(plans)} plans want a look", _names([n.title for n in plans]))]
     rest = [n for n in day_notices(conn, now, tz) if n.keys[0] not in said]
-    return [*mail_notices(conn, now, said), *rest, *plans]
+    back = [n for n in back_notices(conn, now, tz) if n.keys[0] not in said]
+    return [*back, *mail_notices(conn, now, said), *rest, *plans]
 
 
 def show(notice: Notice) -> bool | None:
@@ -199,6 +259,22 @@ def run(
             )
             continue
         shown += 1
+        conn.executemany(
+            "UPDATE notices SET opened = ? WHERE notice_key = ?",
+            [(int(pressed), key) for key in notice.keys],
+        )
         if pressed:
             open_link(notice.link)
     return shown
+
+
+def summary(conn: sqlite3.Connection, since: str) -> list[dict]:
+    """Per kind (mail, close, habits, plan): how many things were said since `since` and how
+    many of them were opened from the notice."""
+    rows = conn.execute(
+        "SELECT substr(notice_key, 1, instr(notice_key, '|') - 1) AS kind,"
+        " count(*) AS sent, coalesce(sum(opened), 0) AS opened"
+        " FROM notices WHERE sent_at >= ? GROUP BY kind ORDER BY sent DESC, kind",
+        (since,),
+    )
+    return [dict(r) for r in rows]

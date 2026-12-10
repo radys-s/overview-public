@@ -1,0 +1,8 @@
+<section class="s-sec d-pn" data-o="quota" data-size="{{ panel.size }}" style="--at:1340ms">
+  <h2>Plan quota this week</h2>
+  <ul class="s-quota s-list" data-region="quota">
+    {%- for q in p.quota %}
+    <li class="s-row" style="--i:{{ loop.index0 }}"><span>{{ q.name }}</span><span class="s-gauge">{% if q.session %}<b class="s-sess{% if q.session.hot %} hot{% endif %}" style="--v:{{ q.session.used }}" title="{{ q.session.title }}"></b>{% endif %}<span class="s-bar{% if q.week.hot %} hot{% endif %}"><i style="--v:{{ q.week.used }}; --full:{{ '%.3f' % (100 / ([q.week.used, 4]|max)) }}"></i></span></span><span class="s-qv num{% if q.week.hot %} hot-v{% endif %}">{{ m.alt(q.week.label, q.week.left, "", "quota:" ~ q.name) }}</span>{% set note %}{{ m.cap(q.week.resets) }}.{% for n in q.notes %} {{ n }}.{% endfor %}{% endset %}<span class="s-qnote" title="{{ note }}">{{ note }}</span></li>
+    {%- endfor %}
+  </ul>
+</section>

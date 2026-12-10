@@ -1,0 +1,15 @@
+{%- set w = p.wide %}
+<section class="s-sec d-pn" data-o="moved" data-size="{{ panel.size }}" style="--at:800ms">
+  <div class="s-sec-head"><h2>Projects that moved</h2><p>7 days</p></div>
+  <div class="d-body" data-region="moved">
+  {%- if w.moved %}
+  <ul class="d-moved s-list">
+    {%- for i in w.moved %}
+    <li class="s-row" style="--i:{{ loop.index0 }}" data-key="{{ i.key }}"><span class="s-proj" style="--c:var(--{{ i.area }})">{% if i.note %}<a class="p-note" href="{{ i.note }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</span><span class="num s-when">{{ i.time or "–" }}</span><span class="num s-qv">{{ i.cost or "–" }}</span></li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p class="s-empty">Nothing moved in the last 7 days.</p>
+  {%- endif %}
+  </div>
+</section>

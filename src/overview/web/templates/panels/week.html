@@ -1,0 +1,16 @@
+{%- set w = p.wide %}
+<section class="s-sec d-pn grow" data-o="week" data-size="{{ panel.size }}" style="--at:620ms">
+  <div class="s-sec-head"><h2>This week</h2><p>7 lived days</p></div>
+  <div class="d-body" data-region="week">
+    <div class="d-week">
+      {%- for d in w.week %}
+      <div class="week-day" style="--i:{{ loop.index0 }}">
+        <p class="week-name">{{ "Today" if loop.first else d.short }}</p>
+        {{ m.line(d.line, at=700 + loop.index0 * 70, small=true, name=m.cap(d.name) ~ " " ~ d.date) }}
+        <p class="week-total num">{% if d.active %}{{ d.active }}{% else %}<span class="s-none">–</span>{% endif %}</p>
+      </div>
+      {%- endfor %}
+    </div>
+  </div>
+  <p class="line-read d-foot"><b class="read-t num"></b><span class="read-l">Point at a line to read it.</span></p>
+</section>

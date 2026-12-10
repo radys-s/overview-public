@@ -18,6 +18,7 @@ from overview import (
     days,
     db,
     habits,
+    notify,
     release,
     reports,
     rules,
@@ -383,6 +384,18 @@ def cmd_report_git(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_report_notices(args: argparse.Namespace) -> int:
+    conn = db.open(load_config().db_path)
+    since = datetime.now(UTC) - timedelta(days=args.days)
+    print(f"Desktop notices in the last {args.days} days: said, and opened from the notice.")
+    rows = notify.summary(conn, db_time(since))
+    for row in rows:
+        print(f"  {row['kind']:<8} {row['sent']:>4} said {row['opened']:>4} opened")
+    if not rows:
+        print("  none")
+    return 0
+
+
 def cmd_report_time(args: argparse.Namespace) -> int:
     conn = db.open(load_config().db_path)
     since = (date.today() - timedelta(days=args.days - 1)).isoformat()
@@ -522,6 +535,9 @@ def build_parser() -> argparse.ArgumentParser:
     report_time.add_argument("--days", type=int, default=1, help="days to include (default 1)")
     report_time.add_argument("--top", type=int, default=15, help="rows per long list (default 15)")
     report_time.set_defaults(func=cmd_report_time)
+    report_notices = report_sub.add_parser("notices", help="desktop notices sent and opened")
+    report_notices.add_argument("--days", type=int, default=30, help="days to include (default 30)")
+    report_notices.set_defaults(func=cmd_report_notices)
     return parser
 
 

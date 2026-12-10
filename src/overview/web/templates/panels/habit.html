@@ -1,0 +1,24 @@
+<section class="s-sec d-pn" data-o="habit" data-size="{{ panel.size }}" style="--at:1180ms">
+  <h2>{% if p.habits|length == 1 and p.habits[0].challenge %}{{ p.habits[0].challenge }}{% else %}Habits{% endif %}</h2>
+  <div data-region="habits">
+  {%- for h in p.habits %}
+  <div class="s-habit" style="--i:{{ loop.index0 }}" data-habit="{{ h.id }}" data-first="{{ h.first }}">
+    <div class="s-habit-top">
+      <div>
+        <p class="s-habit-name">{{ h.name }}</p>
+        <p class="s-habit-meta" data-live="meta:{{ h.id }}">{{ m.habit_meta(h) }}</p>
+      </div>
+      <div class="s-answers">
+        {{ m.seg(h, h.today, h.status, "today") }}
+        {%- if h.yesterday_missed %}
+        <span class="s-seg-label">Yesterday is not answered</span>
+        {{ m.seg(h, h.yesterday, "missed", "yesterday", small=true) }}
+        {%- endif %}
+      </div>
+    </div>
+    <div class="ruler" aria-hidden="true">{% for t in h.ticks %}<i class="{{ t }}{% if loop.index0 == h.today_index %} today{% endif %}" style="--i:{{ loop.index0 }}"></i>{% endfor %}</div>
+    <p class="ruler-key"><span>{{ h.first_label }}</span><span data-ruler-read data-live="streak:{{ h.id }}">{{ m.streak(h) }}</span><span>{{ h.last_label }}</span></p>
+  </div>
+  {%- endfor %}
+  </div>
+</section>

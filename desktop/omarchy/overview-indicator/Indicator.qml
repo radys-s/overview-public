@@ -32,7 +32,7 @@ BarWidget {
   }
 
   function open() {
-    if (root.bar) root.bar.run(root.setting("command", "xdg-open http://127.0.0.1:8765/"))
+    if (root.bar) root.bar.run(root.setting("command", "overview open"))
   }
 
   visible: up

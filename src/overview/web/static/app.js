@@ -12,8 +12,8 @@
   const STALE_MS = 60 * 1000;
   const DAY = 1440;
   const CLOSE_AT = 840;
-  const PAGES = ["/", "/time", "/ai", "/projects"];
-  const TASKS = ["tasks", "tasks-n"];
+  const PAGES = ["/", "/plan", "/time", "/ai", "/projects"];
+  const TASKS = ["tasks", "tasks-n", "plan"];
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -247,6 +247,13 @@
           added.classList.add("is-new");
           return added;
         }
+        if (row.classList.contains("s-group")) {
+          row.innerHTML = li.innerHTML;
+          return row;
+        }
+        if (li.dataset.status) row.dataset.status = li.dataset.status;
+        const pick = $(".s-st", row), wantPick = $(".s-st", li);
+        if (pick && wantPick) pick.setAttribute("aria-label", wantPick.getAttribute("aria-label"));
         const due = $(".s-due", row), want = $(".s-due", li);
         if (due && want && due.textContent !== want.textContent) {
           const old = due.textContent;
@@ -750,6 +757,112 @@
         if (on) input.focus();
       }
     });
+
+    /* The status of a task, picked like in Notion: not started, working on it, done.
+       The row changes at once; the list regroups when the server has it. */
+    const STATUS = [["todo", "Not started"], ["working", "Working on it"], ["done", "Done"]];
+    let pick = null;
+
+    function closePick(focus = true) {
+      if (!pick) return;
+      pick.menu.remove();
+      if (focus && pick.button.isConnected) pick.button.focus({ preventScroll: true });
+      pick = null;
+    }
+
+    async function setStatus(row, status) {
+      const before = row.dataset.status;
+      if (status === before) return;
+      row.dataset.status = status;
+      try {
+        await send("PUT", `/api/tasks/${row.dataset.id}/status`, { status });
+        setTimeout(() => refresh(TASKS), reduce.matches ? 0 : status === "done" ? 700 : 300);
+      } catch (err) {
+        row.dataset.status = before;
+        restart(row, "is-shaking");
+        toast(err.message, true);
+      }
+    }
+
+    function openPick(button) {
+      closePick(false);
+      const row = button.closest("li");
+      const now = row.dataset.status;
+      const locked = now === "done" && Boolean(row.dataset.repeat);
+      const menu = document.createElement("div");
+      menu.className = "lmenu s-pick";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", `Status of ${$(".s-title", row)?.textContent ?? "the task"}`);
+      for (const [key, label] of STATUS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "lm-item s-pick-item";
+        b.setAttribute("role", "menuitemradio");
+        b.setAttribute("aria-checked", String(key === now));
+        b.disabled = locked && key !== "done";
+        const glyph = document.createElement("span");
+        glyph.className = "st";
+        glyph.dataset.s = key;
+        glyph.innerHTML = $("svg", button).outerHTML;
+        b.append(glyph, label);
+        b.addEventListener("click", () => { closePick(); setStatus(row, key); });
+        menu.append(b);
+      }
+      if (locked) {
+        const note = document.createElement("p");
+        note.className = "s-pick-note";
+        note.textContent = "It repeats: the next one is already planned.";
+        menu.append(note);
+      }
+      document.body.append(menu);
+      const at = button.getBoundingClientRect(), box = menu.getBoundingClientRect();
+      menu.style.left = `${clamp(at.left - 6, 8, innerWidth - box.width - 8)}px`;
+      menu.style.top = `${at.bottom + 6 + box.height > innerHeight - 8 ? at.top - box.height - 6 : at.bottom + 6}px`;
+      pick = { menu, button };
+      ($('[aria-checked="true"]:not(:disabled)', menu) ?? $(".lm-item:not(:disabled)", menu))?.focus();
+    }
+
+    todo.addEventListener("click", (e) => {
+      const button = e.target.closest?.("[data-status-pick]");
+      if (!button) return;
+      if (pick?.button === button) closePick();
+      else openPick(button);
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (pick && !pick.menu.contains(e.target) && !pick.button.contains(e.target)) closePick(false);
+    });
+    document.addEventListener("scroll", (e) => { if (pick && !pick.menu.contains(e.target)) closePick(false); }, true);
+    addEventListener("resize", () => closePick(false));
+    document.addEventListener("keydown", (e) => {
+      if (!pick) return;
+      const all = $$(".lm-item:not(:disabled)", pick.menu);
+      const at = all.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); closePick(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); all[(at + 1) % all.length]?.focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); all[(at - 1 + all.length) % all.length]?.focus(); }
+      else if (e.key === "Tab") closePick(false);
+    }, true);
+  }
+
+  /* ---------- Plan: table or board, remembered in this browser ---------- */
+
+  const planned = $(".p-plan");
+  if (planned) {
+    const KEY = "overview.plan-view";
+    const show = (view) => {
+      planned.dataset.view = view;
+      for (const b of $$("[data-view-set]", planned)) b.setAttribute("aria-pressed", String(b.dataset.viewSet === view));
+    };
+    try {
+      const kept = localStorage.getItem(KEY);
+      if (kept === "table" || kept === "board") show(kept);
+    } catch {}
+    planned.addEventListener("click", (e) => {
+      const b = e.target.closest?.("[data-view-set]");
+      if (!b) return;
+      show(b.dataset.viewSet);
+      try { localStorage.setItem(KEY, b.dataset.viewSet); } catch {}
+    });
   }
 
   /* ---------- Today: habits ---------- */
@@ -804,6 +917,387 @@
       toast("The clipboard is not available here.", true);
     }
   });
+
+  /* ---------- the layout of Today: arrange on the page, save only when asked ---------- */
+
+  // Every change is a preview: the panels move on the page and a bar asks whether to save.
+  // Only "Save changes" sends the layout to /api/layout; "Discard" puts the page back.
+  // A right click on a panel edits that panel; the gear in the header opens the settings.
+  const STILL = "overview.still";
+  const layoutData = (() => {
+    try { return JSON.parse($("#layout-data")?.textContent || "null"); } catch { return null; }
+  })();
+
+  if (layoutData) {
+    const { names } = layoutData;
+    const title = Object.fromEntries(names.panels.map((p) => [p.name, p.title]));
+    const PRESETS = {
+      s: "Compact: only as tall as what it holds",
+      m: "Standard: shares the column",
+      l: "Tall: takes what is left",
+    };
+    const saved = JSON.stringify(layoutData.layout);
+    let draft = JSON.parse(saved);
+    let menu = null;
+    let opener = null;
+    let bar = null;
+    let arranging = false;
+    let leaving = false;
+
+    const pod = (area) => $(`.d-grid > [data-area="${area}"]`);
+    const panelEl = (name) => $(`.d-grid > [data-area] > [data-o="${name}"]`);
+    const changed = () => JSON.stringify(draft) !== saved;
+
+    const locate = (layout, name) => {
+      for (const [area, items] of Object.entries(layout.areas)) {
+        const index = items.findIndex((i) => i.name === name);
+        if (index >= 0) return { area, index, item: items[index] };
+      }
+      return null;
+    };
+
+    const take = (layout, name) => {
+      const at = locate(layout, name);
+      if (at) return layout.areas[at.area].splice(at.index, 1)[0];
+      layout.hidden = layout.hidden.filter((n) => n !== name);
+      return { name, size: "m" };
+    };
+
+    // The page shows the draft: each panel in its area, in order, at its size.
+    function show() {
+      for (const [area, items] of Object.entries(draft.areas)) {
+        const home = pod(area);
+        for (const { name, size } of items) {
+          const el = panelEl(name);
+          if (!el || !home) continue;
+          el.dataset.size = size;
+          el.draggable = arranging;
+          home.append(el);
+        }
+      }
+      const tucked = pod("hidden");
+      for (const name of draft.hidden) {
+        const el = panelEl(name);
+        if (el && tucked) { el.draggable = false; tucked.append(el); }
+      }
+      markMore();
+      showBar();
+    }
+
+    // The draft read back from the page after a drag.
+    function readPage() {
+      for (const area of Object.keys(draft.areas)) {
+        draft.areas[area] = $$(":scope > [data-o]", pod(area)).map((el) => ({
+          name: el.dataset.o,
+          size: el.dataset.size || "m",
+        }));
+      }
+    }
+
+    function showBar() {
+      if (!changed() && !arranging) {
+        bar?.remove();
+        bar = null;
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "lbar";
+        bar.setAttribute("role", "region");
+        bar.setAttribute("aria-label", "Layout changes");
+        bar.addEventListener("click", (e) => {
+          const act = e.target.closest?.("[data-act]")?.dataset.act;
+          if (act === "save") save();
+          else if (act === "discard") discard();
+          else if (act === "done") arrange(false);
+        });
+        document.body.append(bar);
+      }
+      bar.innerHTML = changed()
+        ? `<p><b>Layout changed.</b> Save changes?</p><button type="button" class="ls-btn" data-act="discard">Discard</button><button type="button" class="ls-btn ls-save" data-act="save">Save changes</button>`
+        : `<p>Drag a panel by its heading to move it.</p><button type="button" class="ls-btn" data-act="done">Done</button>`;
+    }
+
+    async function save(method = "PUT") {
+      try {
+        const answer = await fetch("/api/layout", {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: method === "PUT" ? JSON.stringify(draft) : undefined,
+        });
+        if (!answer.ok) throw new Error(String(answer.status));
+        try { sessionStorage.setItem(STILL, "1"); } catch { /* the opening plays once more */ }
+        leaving = true;
+        location.reload();
+      } catch {
+        toast("The layout could not be saved.", true);
+      }
+    }
+
+    function discard() {
+      draft = JSON.parse(saved);
+      arrange(false);
+      show();
+    }
+
+    /* Dragging on the page: a panel follows the pointer from pod to pod. */
+    let dragged = null;
+    function arrange(on) {
+      arranging = on;
+      html.classList.toggle("is-arranging", on);
+      for (const el of $$(".d-grid > [data-area]:not([data-area='hidden']) > [data-o]")) el.draggable = on;
+      showBar();
+    }
+
+    document.addEventListener("dragstart", (e) => {
+      const el = arranging && e.target instanceof Element ? e.target.closest(".d-grid > [data-area] > [data-o]") : null;
+      if (!el) return;
+      dragged = el;
+      el.classList.add("is-dragged");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", el.dataset.o);
+    });
+    document.addEventListener("dragover", (e) => {
+      if (!dragged || !(e.target instanceof Element)) return;
+      const home = e.target.closest(".d-grid > [data-area]:not([data-area='hidden'])");
+      if (!home) return;
+      e.preventDefault();
+      const across = home.dataset.area === "strip";
+      const others = $$(":scope > [data-o]", home).filter((el) => el !== dragged);
+      const before = others.find((el) => {
+        const r = el.getBoundingClientRect();
+        return across ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2;
+      });
+      if (before) { if (dragged.nextElementSibling !== before) home.insertBefore(dragged, before); }
+      else if (home.lastElementChild !== dragged) home.append(dragged);
+    });
+    document.addEventListener("drop", (e) => { if (dragged) e.preventDefault(); });
+    document.addEventListener("dragend", () => {
+      if (!dragged) return;
+      dragged.classList.remove("is-dragged");
+      dragged = null;
+      readPage();
+      markMore();
+      showBar();
+    });
+
+    /* The right-click menu of one panel. */
+    function closeMenu() {
+      if (!menu) return;
+      menu.remove();
+      menu = null;
+      opener?.focus?.({ preventScroll: true });
+      opener = null;
+    }
+
+    function item(label, act, { disabled = false, pressed = null, cls = "", note = "" } = {}) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `lm-item ${cls}`.trim();
+      b.setAttribute("role", pressed === null ? "menuitem" : "menuitemradio");
+      if (pressed !== null) b.setAttribute("aria-checked", String(pressed));
+      b.textContent = label;
+      if (note) {
+        const small = document.createElement("small");
+        small.textContent = note;
+        b.append(small);
+      }
+      b.disabled = disabled;
+      b.addEventListener("click", () => { closeMenu(); act(); });
+      return b;
+    }
+
+    function group(label, children, cls = "") {
+      const g = document.createElement("div");
+      g.className = `lm-group ${cls}`.trim();
+      g.setAttribute("role", "group");
+      if (label) {
+        g.setAttribute("aria-label", label);
+        const h = document.createElement("p");
+        h.className = "lm-label";
+        h.textContent = label;
+        g.append(h);
+      }
+      g.append(...children);
+      return g;
+    }
+
+    function openMenu(x, y, name) {
+      closeMenu();
+      opener = document.activeElement;
+      const at = locate(draft, name);
+      const items = draft.areas[at.area];
+      const edit = (fn) => () => { fn(draft); show(); };
+      menu = document.createElement("div");
+      menu.className = "lmenu";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", `Edit ${title[name]}`);
+      const head = document.createElement("p");
+      head.className = "lm-title";
+      head.textContent = `Edit ${title[name]}`;
+      menu.append(
+        head,
+        group("Preset", names.sizes.map((z) =>
+          item(PRESETS[z.key].split(": ")[0], edit((l) => { locate(l, name).item.size = z.key; }), { pressed: z.key === at.item.size, note: PRESETS[z.key].split(": ")[1] }))),
+        group("Place", [
+          item("Move up", edit((l) => { const a = l.areas[at.area]; [a[at.index - 1], a[at.index]] = [a[at.index], a[at.index - 1]]; }), { disabled: at.index === 0 }),
+          item("Move down", edit((l) => { const a = l.areas[at.area]; [a[at.index + 1], a[at.index]] = [a[at.index], a[at.index + 1]]; }), { disabled: at.index === items.length - 1 }),
+          item("Drag on the page", () => arrange(true)),
+        ]),
+        group("Move to", names.areas.filter((a) => a.key !== at.area).map((a) =>
+          item(a.name, edit((l) => { l.areas[a.key].push(take(l, name)); })))),
+        group("", [item("Hide this panel", edit((l) => { take(l, name); l.hidden.push(name); }), { cls: "lm-bad" })]),
+      );
+      document.body.append(menu);
+      const box = menu.getBoundingClientRect();
+      menu.style.left = `${clamp(x, 8, innerWidth - box.width - 8)}px`;
+      menu.style.top = `${clamp(y, 8, innerHeight - box.height - 8)}px`;
+      $(".lm-item:not(:disabled)", menu)?.focus();
+    }
+
+    // A right click in a gap between panels edits the panel closest to it.
+    function nearestPanel(e) {
+      if (!e.target.closest(".d-grid") || e.target.closest(".d-core")) return null;
+      let best = null, far = Infinity;
+      for (const el of $$(".d-grid > [data-area]:not([data-area='hidden']) > [data-o]")) {
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        const d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+        if (d < far) { far = d; best = el; }
+      }
+      return best;
+    }
+
+    document.addEventListener("contextmenu", (e) => {
+      if (e.shiftKey || !(e.target instanceof Element)) return;
+      if (e.target.closest("a, input, textarea, select, button")) return;
+      const panel = e.target.closest(".d-grid > [data-area] > [data-o]") ?? nearestPanel(e);
+      if (!panel || !title[panel.dataset.o]) return;
+      e.preventDefault();
+      openMenu(e.clientX, e.clientY, panel.dataset.o);
+    });
+    document.addEventListener("pointerdown", (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
+    addEventListener("blur", closeMenu);
+    addEventListener("resize", closeMenu);
+    document.addEventListener("scroll", closeMenu, true);
+    document.addEventListener("keydown", (e) => {
+      if (!menu) return;
+      const all = $$(".lm-item:not(:disabled)", menu);
+      const at = all.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); closeMenu(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); all[(at + 1) % all.length]?.focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); all[(at - 1 + all.length) % all.length]?.focus(); }
+      else if (e.key === "Tab") closeMenu();
+    }, true);
+
+    /* The settings, from the gear only: every area as a column of panels to drag, size and hide. */
+    function openSheet() {
+      const sheet = JSON.parse(JSON.stringify(draft));
+      const dialog = document.createElement("dialog");
+      dialog.className = "lsheet";
+      dialog.setAttribute("aria-labelledby", "lsheet-title");
+      dialog.innerHTML = `
+        <form method="dialog" class="ls-frame">
+          <header class="ls-head"><h2 id="lsheet-title">Layout settings</h2><p>Drag a panel to another area or place, pick its preset, or hide it. Nothing changes until you save it on the page. Far left and far right show from 2200 px wide.</p></header>
+          <div class="ls-cols"></div>
+          <footer class="ls-foot"><button type="button" class="ls-btn" data-act="reset">Default layout</button><span></span><button type="button" class="ls-btn" data-act="cancel">Cancel</button><button type="button" class="ls-btn ls-save" data-act="apply">Preview on the page</button></footer>
+        </form>`;
+      const cols = $(".ls-cols", dialog);
+      let moving = null;
+
+      const lists = () => [...names.areas.map((a) => [a.key, a.name, sheet.areas[a.key]]), ["hidden", "Hidden", sheet.hidden.map((n) => ({ name: n }))]];
+
+      function place(name, area, index) {
+        const at = locate(sheet, name);
+        let size = "m";
+        if (at) {
+          size = sheet.areas[at.area].splice(at.index, 1)[0].size;
+          if (at.area === area && at.index < index) index -= 1;
+        } else {
+          sheet.hidden = sheet.hidden.filter((n) => n !== name);
+        }
+        if (area === "hidden") sheet.hidden.splice(index, 0, name);
+        else sheet.areas[area].splice(index, 0, { name, size });
+        render(name);
+      }
+
+      function render(focusName) {
+        cols.replaceChildren(...lists().map(([key, label, entries]) => {
+          const col = document.createElement("section");
+          col.className = `ls-col${key === "hidden" ? " is-hidden" : ""}`;
+          col.dataset.area = key;
+          col.innerHTML = `<h3>${label}</h3><ol class="ls-list"></ol>`;
+          const list = $(".ls-list", col);
+          for (const entry of entries) {
+            const li = document.createElement("li");
+            li.className = "ls-chip";
+            li.draggable = true;
+            li.dataset.name = entry.name;
+            const name = document.createElement("span");
+            name.className = "ls-name";
+            name.textContent = title[entry.name];
+            li.append(name);
+            if (key !== "hidden") {
+              const sizes = document.createElement("span");
+              sizes.className = "ls-sizes";
+              sizes.setAttribute("role", "group");
+              sizes.setAttribute("aria-label", `Preset of ${title[entry.name]}`);
+              for (const z of names.sizes) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.textContent = z.key.toUpperCase();
+                b.title = PRESETS[z.key];
+                b.setAttribute("aria-pressed", String(entry.size === z.key));
+                b.addEventListener("click", () => { entry.size = z.key; render(entry.name); });
+                sizes.append(b);
+              }
+              li.append(sizes);
+            }
+            const where = document.createElement("select");
+            where.setAttribute("aria-label", `Area of ${title[entry.name]}`);
+            for (const [k, l] of lists()) where.append(new Option(l, k, false, k === key));
+            where.addEventListener("change", () => place(entry.name, where.value, where.value === "hidden" ? sheet.hidden.length : sheet.areas[where.value].length));
+            li.append(where);
+            li.addEventListener("dragstart", (e) => { moving = entry.name; li.classList.add("is-dragged"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", entry.name); });
+            li.addEventListener("dragend", () => { moving = null; $$(".is-dragged, .is-over", dialog).forEach((x) => x.classList.remove("is-dragged", "is-over")); });
+            list.append(li);
+          }
+          const indexAt = (y) => {
+            const chips = $$(".ls-chip:not(.is-dragged)", list);
+            const before = chips.find((c) => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+            const all = $$(".ls-chip", list);
+            return before ? all.indexOf(before) : all.length;
+          };
+          col.addEventListener("dragover", (e) => { if (!moving) return; e.preventDefault(); col.classList.add("is-over"); });
+          col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove("is-over"); });
+          col.addEventListener("drop", (e) => { if (!moving) return; e.preventDefault(); e.stopPropagation(); place(moving, key, indexAt(e.clientY)); });
+          return col;
+        }));
+        if (focusName) $(`.ls-chip[data-name="${focusName}"] select`, cols)?.focus({ preventScroll: true });
+      }
+
+      dialog.addEventListener("click", (e) => {
+        const act = e.target.closest?.("[data-act]")?.dataset.act;
+        if (act === "cancel") dialog.close();
+        else if (act === "apply") { dialog.close(); draft = sheet; show(); }
+        else if (act === "reset") {
+          const fresh = { areas: {}, hidden: [] };
+          for (const a of names.areas) fresh.areas[a.key] = [];
+          for (const p of names.panels) fresh.areas[p.area].push({ name: p.name, size: p.size });
+          Object.assign(sheet, fresh);
+          render();
+        }
+        else if (e.target === dialog) dialog.close();
+      });
+      dialog.addEventListener("close", () => dialog.remove());
+      render();
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+
+    $("[data-layout-settings]")?.addEventListener("click", openSheet);
+    addEventListener("beforeunload", (e) => { if (changed() && !leaving) e.preventDefault(); });
+  }
 
   /* ---------- keys: 1 to 4 change the page, / starts a task ---------- */
 

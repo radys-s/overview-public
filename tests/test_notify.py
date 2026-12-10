@@ -225,10 +225,96 @@ def test_more_than_three_plan_notices_combine_into_one(conn, now):
 
 
 def test_old_notices_are_deleted_after_sixty_days(conn, now):
-    conn.execute("INSERT INTO notices VALUES (?, ?)", ("old|1", iso(now - timedelta(days=61))))
-    conn.execute("INSERT INTO notices VALUES (?, ?)", ("keep|1", iso(now - timedelta(days=59))))
+    conn.execute(
+        "INSERT INTO notices (notice_key, sent_at) VALUES (?, ?)",
+        ("old|1", iso(now - timedelta(days=61))),
+    )
+    conn.execute(
+        "INSERT INTO notices (notice_key, sent_at) VALUES (?, ?)",
+        ("keep|1", iso(now - timedelta(days=59))),
+    )
 
     notify.run(conn, now, UTC, show=lambda _: False, open_link=lambda _: None)
 
     keys = {r[0] for r in conn.execute("SELECT notice_key FROM notices")}
     assert keys == {"keep|1"}
+
+
+def test_a_full_five_hour_session_window_is_not_a_notice(conn, now):
+    quota(conn, "claude", "A", "session", 300, 100.0, iso(now + timedelta(hours=2)))
+    quota(conn, "claude", "B", "week", 10080, 100.0, "2026-12-07T10:00:00Z")
+
+    assert [n.title for n in notify.due(conn, now, UTC)] == ["Claude B week is used up"]
+
+
+def test_whether_a_notice_was_opened_is_kept_and_summed_per_kind(conn, now):
+    fresh = iso(now - timedelta(hours=1))
+    mail_row(conn, "m1", fresh, "Alice", "a@example.com", "One")
+    mail_row(conn, "m2", fresh, "Bob", "b@example.com", "Two")
+    quota(conn, "claude", "B", "week", 10080, 100.0, "2026-12-07T10:00:00Z")
+
+    notify.run(conn, now, UTC, show=lambda n: n.keys == ("mail|m1",), open_link=lambda _: None)
+
+    opened = dict(conn.execute("SELECT notice_key, opened FROM notices").fetchall())
+    assert opened == {"mail|m1": 1, "mail|m2": 0, next(k for k in opened if k[:4] == "plan"): 0}
+    assert notify.summary(conn, iso(now - timedelta(days=30))) == [
+        {"kind": "mail", "sent": 2, "opened": 1},
+        {"kind": "plan", "sent": 1, "opened": 0},
+    ]
+
+
+def span(conn, start, end):
+    conn.execute(
+        "INSERT INTO activity_spans (start_at, end_at, day, seconds, app) VALUES (?, ?, ?, ?, ?)",
+        (iso(start), iso(end), start.date().isoformat(), (end - start).total_seconds(), "code"),
+    )
+
+
+def test_back_after_two_hours_says_what_came_in_and_what_is_next(conn):
+    day = datetime(2026, 12, 4, 0, 0, tzinfo=UTC)
+    span(conn, day.replace(hour=9), day.replace(hour=12, minute=10))
+    now = day.replace(hour=14, minute=30)
+    mail_row(conn, "old", iso(day.replace(hour=11)), "Alice", "a@example.com", "Before")
+    mail_row(conn, "new", iso(day.replace(hour=13)), "Bob", "b@example.com", "While away")
+    tasks.add(conn, "Send report", now, due=now.date())
+    conn.execute(
+        "INSERT INTO calendar_events VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
+        ("e1", "u1", "2026-12-04", "2026-12-04", "2026-12-04T17:30:00Z", None, "Climbing", None),
+    )
+
+    back = notify.back_notices(conn, now, UTC)
+
+    assert [(n.keys, n.title, n.body, n.link) for n in back] == [
+        (
+            ("back|2026-12-04T12:10:00Z",),
+            "Welcome back",
+            "Since 12:10: 1 new mail to answer. 1 task due today. Next: 17:30 Climbing.",
+            None,
+        )
+    ]
+    notify.run(conn, now, UTC, show=lambda _: False, open_link=lambda _: None)
+    assert notify.back_notices(conn, now, UTC)[0].keys[0] in {
+        r[0] for r in conn.execute("SELECT notice_key FROM notices")
+    }
+    assert not any(n.title == "Welcome back" for n in notify.due(conn, now, UTC))
+
+
+def test_back_counts_only_a_return_the_same_day_that_is_still_fresh(conn):
+    day = datetime(2026, 12, 4, 0, 0, tzinfo=UTC)
+    tasks.add(conn, "Send report", day, due=day.date())
+    span(conn, day.replace(hour=9), day.replace(hour=12))
+
+    # Away 1 h 59 min: not long enough.
+    assert notify.back_notices(conn, day.replace(hour=13, minute=59), UTC) == []
+    # The return was collected already (a span after the gap): fresh for 30 minutes.
+    span(conn, day.replace(hour=15), day.replace(hour=15, minute=5))
+    assert notify.left_at(conn, day.replace(hour=15, minute=20), UTC) == day.replace(hour=12)
+    assert notify.left_at(conn, day.replace(hour=15, minute=40), UTC) is None
+    # The first session of a day belongs to the morning page.
+    first = datetime(2026, 12, 5, 8, 0, tzinfo=UTC)
+    assert notify.left_at(conn, first, UTC) is None
+    # Nothing came in and nothing is due: no notice at all.
+    tasks_done = datetime(2026, 12, 4, 15, 20, tzinfo=UTC)
+    for t in tasks.open_tasks(conn, tasks_done.date()):
+        tasks.done(conn, t["id"], tasks_done, tasks_done.date())
+    assert notify.back_notices(conn, tasks_done, UTC) == []

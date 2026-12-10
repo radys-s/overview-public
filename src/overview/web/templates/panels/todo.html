@@ -1,0 +1,40 @@
+{%- set open = p.tasks.rows|length + p.tasks.more %}
+<section class="s-sec d-pn" data-o="todo" data-size="{{ panel.size }}" style="--at:960ms" data-todo data-tomorrow="{{ p.tomorrow }}">
+  <div class="s-sec-head"><h2>To do</h2><p data-region="tasks-n">{% if open %}{{ open }} open{% endif %}</p></div>
+  <form class="s-add" data-add style="--i:0" autocomplete="off">
+    <label class="sr" for="task-new">New task</label>
+    <input id="task-new" name="text" maxlength="300" enterkeyhint="done" placeholder="Add a task: Hand in notes #project @thu">
+  </form>
+  <p class="s-hint" data-hint role="status"></p>
+  <div class="d-body" data-region="tasks">
+  {%- if p.tasks.rows or p.tasks.done %}
+  {%- set groups = [
+      ("working", "Working on it", p.tasks.rows|selectattr("status", "equalto", "working")|list),
+      ("todo", "Not started", p.tasks.rows|selectattr("status", "equalto", "todo")|list),
+      ("done", "Done today", p.tasks.done),
+  ]|selectattr(2)|list %}
+    <ul class="s-tasks s-list" data-tasks>
+      {%- for key, label, items in groups %}
+      {%- if groups|length > 1 %}
+      <li class="s-group" data-id="g-{{ key }}" data-group="{{ key }}"><span>{{ label }}</span><span class="num">{{ items|length }}</span></li>
+      {%- endif %}
+      {%- for t in items %}
+      {{ m.task(t, loop.index) }}
+      {%- endfor %}
+      {%- endfor %}
+    </ul>
+    {%- if p.tasks.more %}
+    <p class="s-more">{{ p.tasks.more }} more: <code class="s-code">overview task list</code></p>
+    {%- endif %}
+  {%- else %}
+    <p class="s-empty">No open tasks.</p>
+  {%- endif %}
+  </div>
+  <div class="s-evening" style="--i:{{ p.tasks.rows|length + 1 }}" data-region="evening">
+    {%- if p.evening %}
+    <p>Settle what is left and plan tomorrow.</p><button class="s-btn magnetic" type="button" data-close aria-pressed="false">Close the day</button>
+    {%- else %}
+    <p>From 18:00: settle what is left and plan tomorrow.</p><button class="s-btn" type="button" disabled>Close the day</button>
+    {%- endif %}
+  </div>
+</section>
