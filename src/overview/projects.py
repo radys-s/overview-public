@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 
@@ -41,12 +42,14 @@ def resolve_path(conn: sqlite3.Connection, path: Path | str | None) -> int | Non
     """The project that owns `path`: the longest path_prefix rule at or above it."""
     if not path:
         return None
-    text = str(path).rstrip("/")
+    # Rules hold paths as the system writes them; on Windows both sides are compared
+    # with "/" so a rule matches whichever separator a path or a window title used.
+    text = str(path).replace(os.sep, "/").rstrip("/")
     row = conn.execute(
-        "SELECT project_id FROM project_rules"
-        " WHERE kind = 'path_prefix' AND (? = pattern OR substr(?, 1, length(pattern) + 1)"
-        " = pattern || '/')"
-        " ORDER BY length(pattern) DESC LIMIT 1",
-        (text, text),
+        "WITH r AS (SELECT project_id, replace(pattern, ?, '/') AS p FROM project_rules"
+        " WHERE kind = 'path_prefix')"
+        " SELECT project_id FROM r WHERE ? = p OR substr(?, 1, length(p) + 1) = p || '/'"
+        " ORDER BY length(p) DESC LIMIT 1",
+        (os.sep, text, text),
     ).fetchone()
     return row["project_id"] if row else None

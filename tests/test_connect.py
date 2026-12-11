@@ -55,6 +55,7 @@ def _run(config, visible, hidden, keyring, signed_in=None, sign_in=_no_window):
     return cfg, said, ask.prompts + ask_hidden.prompts
 
 
+@pytest.mark.posix_only
 def test_first_run_stores_every_login_and_adds_the_addresses_to_the_config(config):
     keyring: dict[str, str] = {}
     logins = [
@@ -89,6 +90,7 @@ def test_first_run_stores_every_login_and_adds_the_addresses_to_the_config(confi
     assert not [v for v in logins + list(keyring.values()) if v in shown], "a login was shown"
 
 
+@pytest.mark.posix_only
 def test_enter_everywhere_changes_nothing(config):
     keyring: dict[str, str] = {}
     _run(config, visible=["", "", "n"], hidden=[""], keyring=keyring)

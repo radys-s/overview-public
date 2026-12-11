@@ -136,7 +136,7 @@ def brief(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> 
     today = days.lived_day(now, tz)
     yesterday = today - timedelta(days=1)
     items = habits.report(conn, today, tz)
-    title = today.strftime("%A %-d %B")
+    title = days.fmt(today, "%A %-d %B")
     challenge = challenge_line(items)
     if challenge:
         title += f" · {challenge}"
@@ -210,7 +210,7 @@ def evening(
     today = days.lived_day(now, tz)
     tomorrow = today + timedelta(days=1)
     closed = Closed()
-    say(f"Closing {today.strftime('%A %-d %B')}.")
+    say(f"Closing {days.fmt(today, '%A %-d %B')}.")
     try:
         for item in habits.report(conn, today, tz):
             for day, label in ((today - timedelta(days=1), "yesterday"), (today, "today")):

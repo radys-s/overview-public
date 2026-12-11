@@ -6,6 +6,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
+from overview import days
 from overview.collectors import i4, iso
 
 AHEAD = timedelta(days=14)
@@ -24,8 +25,8 @@ def _topic(text: str) -> str:
 def when(day: date, today: date) -> str:
     """ "today", "tomorrow", "Fri 11 Dec", or "overdue since Mon 30 Nov"."""
     if day < today:
-        return f"overdue since {day:%a %-d %b}"
-    return {0: "today", 1: "tomorrow"}.get((day - today).days, day.strftime("%a %-d %b"))
+        return f"overdue since {days.fmt(day, '%a %-d %b')}"
+    return {0: "today", 1: "tomorrow"}.get((day - today).days, days.fmt(day, "%a %-d %b"))
 
 
 def _dated(conn: sqlite3.Connection, kind: str, today: date, back: timedelta) -> str:

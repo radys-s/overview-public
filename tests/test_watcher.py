@@ -154,6 +154,7 @@ def test_a_window_without_a_process_plays_no_sound():
     assert not watcher.plays_sound(0, [stream(0)], PARENTS.get)
 
 
+@pytest.mark.linux_only
 def test_the_parent_of_this_process_is_read_from_proc():
     assert watcher.parent_pid(os.getpid()) == os.getppid()
     assert watcher.parent_pid(10**9) is None

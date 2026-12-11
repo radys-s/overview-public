@@ -44,7 +44,7 @@ def test_a_generated_launcher_runs_overview_from_the_deployed_copy(tmp_path):
 def test_the_pages_launcher_leaves_its_process_id(launch):
     text = scheduler.launcher(launch, "serve")
     assert text.splitlines()[0] == "# from login on"
-    assert str(launch.data_dir / "web.pid") in text
+    assert repr(str(launch.data_dir / "web.pid")) in text
     assert "sys.argv = ['overview', *['serve']]" in text
 
 

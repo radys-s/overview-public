@@ -105,7 +105,7 @@ def day_word(day: date, today: date) -> str:
         return ("yesterday", "today", "tomorrow")[gap + 1]
     if 1 < gap < WEEK:
         return day.strftime("%a")
-    return day.strftime("%a %-d %b")
+    return days.fmt(day, "%a %-d %b")
 
 
 def long_day(day: date) -> str:
@@ -139,7 +139,7 @@ def _stamp(text: str) -> datetime:
 
 
 def _local(moment: datetime, tz: tzinfo | None, fmt: str) -> str:
-    return moment.astimezone(tz).strftime(fmt)
+    return days.fmt(moment.astimezone(tz), fmt)
 
 
 def _span_range(first: date, after: date, tz: tzinfo | None) -> tuple[str, str]:
@@ -348,7 +348,7 @@ def needs(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> 
                 "kind": f"Handoff · {h['by']}",
                 "area": "outside",
                 "title": h["what"],
-                "when": h["day"].strftime("%-d %b"),
+                "when": days.fmt(h["day"], "%-d %b"),
                 "marked": False,
                 "order": 1,
             }
@@ -489,7 +489,7 @@ def _due_word(due: date | None, today: date) -> str:
     if due is None:
         return "someday"
     if (today - due).days > 1:
-        return f"since {due:%a %-d %b}"
+        return f"since {days.fmt(due, '%a %-d %b')}"
     return day_word(due, today)
 
 
@@ -552,8 +552,8 @@ def habit_rows(conn: sqlite3.Connection, today: date, tz: tzinfo | None = None) 
                 "ticks": ticks,
                 "today_index": (today - first).days,
                 "first": first.isoformat(),
-                "first_label": first.strftime("%a %-d %b"),
-                "last_label": (first + timedelta(days=length - 1)).strftime("%a %-d %b"),
+                "first_label": days.fmt(first, "%a %-d %b"),
+                "last_label": days.fmt(first + timedelta(days=length - 1), "%a %-d %b"),
             }
         )
     return out
@@ -776,7 +776,7 @@ def token_board(conn: sqlite3.Connection, day: date) -> dict:
                 "read": f"{name} today: {tokens} tokens, {share}% read from cache.",
             }
         )
-    since = date.fromisoformat(first).strftime("%-d %b") if first else ""
+    since = days.fmt(date.fromisoformat(first), "%-d %b") if first else ""
     share = f", {round(100 * cached / total)}% of them read from cache" if total else ""
     return {
         "odo": odometer(total),
@@ -797,7 +797,7 @@ def _received(text: str, now: datetime, tz: tzinfo | None) -> str:
     gap = (now.astimezone(tz).date() - local.date()).days
     if gap == 0:
         return local.strftime("%H:%M")
-    return local.strftime("%a") if gap < WEEK else local.strftime("%-d %b")
+    return local.strftime("%a") if gap < WEEK else days.fmt(local, "%-d %b")
 
 
 def mail_panel(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> dict:
@@ -1039,8 +1039,8 @@ def _week_lines(
             {
                 "day": d.isoformat(),
                 "name": day_word(d, day) if (day - d).days < 2 else d.strftime("%A"),
-                "short": d.strftime("%a %-d"),
-                "date": d.strftime("%-d %b"),
+                "short": days.fmt(d, "%a %-d"),
+                "date": days.fmt(d, "%-d %b"),
                 "active": duration(n.active_seconds) if n.active_seconds else None,
                 "line": day_line(conn, d, now, tz),
             }
@@ -1128,8 +1128,8 @@ def _month_bars(day: date, costs: dict[str, sqlite3.Row]) -> list[dict]:
             {
                 "day": d.isoformat(),
                 "label": day_word(d, day),
-                "short": d.strftime("%-d"),
-                "date": d.strftime("%a %-d %b"),
+                "short": days.fmt(d, "%-d"),
+                "date": days.fmt(d, "%a %-d %b"),
                 "weekday": d.strftime("%a"),
                 "cost": money(cost),
                 "value": cost,
@@ -1182,7 +1182,7 @@ def plan_page(
                 "area": area_of(item["area"]),
                 "due_word": _due_word(due, today)
                 if item["kind"] == "task"
-                else (due.strftime("%-d %b") if due else ""),
+                else (days.fmt(due, "%-d %b") if due else ""),
                 "share": None if item["share"] is None else round(item["share"] * 100, 1),
             }
         )

@@ -29,7 +29,7 @@ def _now() -> datetime:
 
 
 def _short(day: str | None) -> str:
-    return date.fromisoformat(day).strftime("%a %-d %b") if day else ""
+    return days.fmt(date.fromisoformat(day), "%a %-d %b") if day else ""
 
 
 def describe(entry: tasks.Entry | dict) -> str:
@@ -269,7 +269,7 @@ def cmd_today(args: argparse.Namespace) -> int:
     now = _now()
     today = days.lived_day(now)
     items = habits.report(conn, today)
-    title = today.strftime("%A %-d %B")
+    title = days.fmt(today, "%A %-d %B")
     challenge = daily.challenge_line(items)
     print(f"{title} · {challenge}" if challenge else title)
     current = [i for i in items if i.state(today)]

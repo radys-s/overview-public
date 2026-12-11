@@ -12,6 +12,12 @@ ROLLOVER_HOUR = 4
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
+def fmt(when: date, pattern: str) -> str:
+    """`strftime` with `%-d` for the day without a leading zero. glibc knows `%-d`;
+    Windows rejects it, so it is filled in here before the rest is formatted."""
+    return when.strftime(pattern.replace("%-d", str(when.day)))
+
+
 class DayError(ValueError):
     """A day was written in a form that is not understood."""
 

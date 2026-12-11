@@ -211,6 +211,7 @@ def test_evening_runs_in_the_terminal_until_input_ends(home, monkeypatch, capsys
     assert out[-1].startswith("Day closed: 0 habit answer(s)")
 
 
+@pytest.mark.posix_only
 def test_the_hotkey_command_runs_the_deployed_copy(home, tmp_path, capsys):
     assert cli.main(["hotkey"]) == 0
     src = tmp_path / "data" / "releases" / "current" / "src"

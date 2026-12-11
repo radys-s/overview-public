@@ -15,6 +15,7 @@ import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 
+from overview import days
 from overview.collectors import NotSetUp, RunStats, iso, recorded_run, upsert_raw
 from overview.config import Config
 
@@ -150,7 +151,7 @@ def handoffs(conn: sqlite3.Connection) -> list[dict]:
 
 def handoffs_line(conn: sqlite3.Connection) -> str | None:
     """ "Handoffs for you: beta.3 physical test (codex, 9 Oct)." from open handoffs."""
-    found = [f"{h['what']} ({h['by']}, {h['day'].strftime('%-d %b')})" for h in handoffs(conn)]
+    found = [f"{h['what']} ({h['by']}, {days.fmt(h['day'], '%-d %b')})" for h in handoffs(conn)]
     if not found:
         return None
     more = f"; and {len(found) - LIMIT} more" if len(found) > LIMIT else ""

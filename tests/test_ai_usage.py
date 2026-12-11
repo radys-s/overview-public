@@ -118,8 +118,14 @@ def test_each_claude_account_is_read_from_its_own_folder(conn, cfg, now):
     runner = FakeRunner()
     collect(conn, cfg, now, runner)
     assert runner.calls == [
-        (["ccusage", "claude", "daily", "--instances", "--json"], {"CLAUDE_CONFIG_DIR": "/acc/a"}),
-        (["ccusage", "claude", "daily", "--instances", "--json"], {"CLAUDE_CONFIG_DIR": "/acc/b"}),
+        (
+            ["ccusage", "claude", "daily", "--instances", "--json"],
+            {"CLAUDE_CONFIG_DIR": str(Path("/acc/a"))},
+        ),
+        (
+            ["ccusage", "claude", "daily", "--instances", "--json"],
+            {"CLAUDE_CONFIG_DIR": str(Path("/acc/b"))},
+        ),
         (["ccusage", "codex", "daily", "--json"], {}),
         (["ccusage", "codex", "session", *one_day("2026-12-03"), "--json"], {}),
         (["ccusage", "opencode", "daily", "--json"], {}),

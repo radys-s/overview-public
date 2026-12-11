@@ -17,6 +17,7 @@ class FakeSystemctl:
         self.calls.append(list(args))
 
 
+@pytest.mark.posix_only
 def test_service_runs_collect_from_the_deployed_copy():
     files = timer.unit_files(Launch(Path("/opt/my app/.venv/bin/python"), Path("/d")), 15)
     service = files["overview-collect.service"]

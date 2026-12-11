@@ -18,6 +18,7 @@ class FakeSystemctl:
         self.calls.append(list(args))
 
 
+@pytest.mark.posix_only
 def test_unit_files_escape_percent_and_quote_paths_with_spaces():
     files = services.unit_files(
         Launch(Path("/opt/my app/100%/bin/python"), Path("/data")),
@@ -44,6 +45,7 @@ def test_unit_files_include_wanted_by_and_part_of():
     assert "WantedBy=graphical-session.target" in watcher
 
 
+@pytest.mark.posix_only
 def test_the_web_service_serves_the_deployed_copy_from_login_on():
     web = services.unit_files(LAUNCH, Path("/usr/bin/aw-server"))[services.WEB]
     assert 'ExecStart="/usr/bin/python" -P -m overview.cli serve' in web

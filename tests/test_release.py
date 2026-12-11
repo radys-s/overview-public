@@ -84,7 +84,7 @@ def test_each_commit_becomes_current_and_only_the_newest_releases_are_kept(repo,
         shas.append(release.deploy(repo, data)[0])
 
     assert release.deployed(data) == shas[-1]
-    kept = {p.name for p in release.root(data).iterdir() if not p.is_symlink()}
+    kept = {p.name for p in release.root(data).iterdir() if not (p.is_symlink() or p.is_junction())}
     assert kept == set(shas[-release.KEEP :])
     assert (release.current_src(data) / "overview/__init__.py").read_text() == 'WHERE = "v4"\n'
 
@@ -93,7 +93,9 @@ def test_deploying_the_same_commit_again_changes_nothing(repo, tmp_path):
     data = tmp_path / "data"
     first = release.deploy(repo, data)
     assert release.deploy(repo, data) == first
-    assert [p.name for p in release.root(data).iterdir() if not p.is_symlink()] == [first[0]]
+    assert [
+        p.name for p in release.root(data).iterdir() if not (p.is_symlink() or p.is_junction())
+    ] == [first[0]]
 
 
 def test_deploying_an_older_commit_again_makes_it_current(repo, tmp_path):
@@ -117,6 +119,7 @@ def test_a_folder_that_is_not_the_top_of_a_checkout_is_refused(repo, tmp_path, w
     assert not release.root(tmp_path / "data").exists()
 
 
+@pytest.mark.posix_only
 def test_service_lines_double_percent_signs_and_quote_paths():
     launch = release.Launch(Path("/opt/my app/python"), Path("/data/100%"))
     assert launch.service_lines("watcher run") == (
@@ -125,6 +128,7 @@ def test_service_lines_double_percent_signs_and_quote_paths():
     )
 
 
+@pytest.mark.posix_only
 def test_a_key_binding_runs_the_deployed_copy_with_its_paths_quoted(tmp_path):
     launch = release.Launch(Path("/opt/my python/bin/python3"), tmp_path / "data dir")
     src = tmp_path / "data dir" / "releases" / "current" / "src"

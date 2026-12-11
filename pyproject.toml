@@ -33,6 +33,11 @@ packages = ["src/overview"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "posix_only: needs POSIX paths or permissions; skipped on Windows",
+    "linux_only: needs /proc; skipped off Linux",
+]
 
 [tool.ruff]
 line-length = 100

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from overview import secrets
+from overview import days, secrets
 from overview.collectors import i4, mail, microsoft, openrouter
 from overview.config import (
     Config,
@@ -85,7 +85,7 @@ def _signed_in(until) -> int:
         print("microsoft: not signed in: run `overview microsoft signin`")
         return 1
     print(
-        f"microsoft: signed in; the browser keeps it until {until:%-d %b %Y},"
+        f"microsoft: signed in; the browser keeps it until {days.fmt(until, '%-d %b %Y')},"
         " unless the school asks for a new sign-in sooner"
     )
     return 0

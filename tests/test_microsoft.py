@@ -27,6 +27,7 @@ def test_the_kept_sign_in_is_the_persistent_login_cookie():
     assert microsoft.kept_until([]) is None
 
 
+@pytest.mark.posix_only
 def test_a_profile_folder_is_readable_by_its_owner_alone(tmp_path):
     folder = browser.profile(Config(data_dir=tmp_path), "microsoft")
     assert folder == tmp_path / "browser" / "microsoft" and folder.is_dir()

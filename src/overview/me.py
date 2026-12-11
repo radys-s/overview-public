@@ -63,7 +63,7 @@ def goals(
                     "kind": "countdown",
                     "short": word,
                     "value": word,
-                    "note": goal.day.strftime("%-d %B %Y"),
+                    "note": days.fmt(goal.day, "%-d %B %Y"),
                     "share": None,
                     "done": False,
                 }
@@ -170,7 +170,7 @@ def week(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> d
     )
     return {
         "rows": rows,
-        "since": week_start(today).strftime("%a %-d %b"),
+        "since": days.fmt(week_start(today), "%a %-d %b"),
         "active": active[0],
         "commits": int(commits[0]),
     }
@@ -194,7 +194,7 @@ def records(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -
     today = days.lived_day(now, tz)
 
     def when(day: str | None) -> str:
-        return date.fromisoformat(day).strftime("%a %-d %b %Y") if day else ""
+        return days.fmt(date.fromisoformat(day), "%a %-d %b %Y") if day else ""
 
     found = []
     row = conn.execute(
