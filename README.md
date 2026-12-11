@@ -63,29 +63,38 @@ OVERVIEW_CONFIG=/tmp/overview-demo/config.toml OVERVIEW_DATA_DIR=/tmp/overview-d
   uv run overview serve
 ```
 
-Then open http://127.0.0.1:8765.
+In PowerShell, set the two variables first with `$env:OVERVIEW_CONFIG = "..."`. Then open
+http://127.0.0.1:8765.
 
 ## Use it
 
-Needs Python 3.13 and [uv](https://docs.astral.sh/uv/). The pages and collectors run on
-any Linux; the window watcher is written for Hyprland (it reads Hyprland's sockets,
-`swayidle` and `pactl`) and reports to [ActivityWatch](https://activitywatch.net/).
+Needs Python 3.13 and [uv](https://docs.astral.sh/uv/). It runs on Linux, macOS and
+Windows; time at the computer comes from [ActivityWatch](https://activitywatch.net/).
 
 ```bash
 uv sync
-uv run overview init              # writes ~/.config/overview/config.toml
-$EDITOR ~/.config/overview/config.toml   # see config.example.toml
+uv run playwright install chromium   # only without a system Chromium, for school and Teams
+uv run overview init              # writes the config file and prints where
 uv run overview projects seed     # finds your repositories
 uv run overview connect           # logins for mail, calendar, school
 uv run overview collect           # reads every source that is due
-uv run overview timer install     # collects on a schedule (systemd user timer)
-uv run overview watcher install   # ActivityWatch, the window watcher and the pages
+uv run overview timer install     # collects on a schedule
+uv run overview watcher install   # keeps the pages running from login
 uv run overview open
 ```
 
-The database lives in `~/.local/share/overview/`. `uv run overview --help` lists every
-command, including tasks (`overview task add "Write the report #project @fri"`), habits
-and reports in the terminal (`overview report ai --days 14`).
+Edit the config with `config.example.toml` beside you. What changes per system:
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Config and data | `~/.config/overview`, `~/.local/share/overview` | `~/Library/Application Support/overview` | `%APPDATA%\overview`, `%LOCALAPPDATA%\overview` |
+| Schedule and pages | systemd user units | launchd agents | Task Scheduler, Startup folder |
+| Secrets | libsecret (`secret-tool`) | Keychain | Credential Locker |
+| Activity | Hyprland gets its own window watcher; elsewhere ActivityWatch's app and its watchers | ActivityWatch app | ActivityWatch app |
+
+`uv run overview --help` lists every command, including tasks
+(`overview task add "Write the report #project @fri"`), habits and reports in the terminal
+(`overview report ai --days 14`).
 
 ## Develop
 

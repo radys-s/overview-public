@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, tzinfo
 from html import escape
 
-from overview import days, habits, pages, tasks
+from overview import days, habits, pages, system, tasks
 from overview.collectors import ical, iso, mail
 
 QUIET_FROM, QUIET_TO = time(22, 0), time(7, 0)
@@ -203,15 +203,19 @@ def due(conn: sqlite3.Connection, now: datetime, tz: tzinfo | None = None) -> li
 def show(notice: Notice) -> bool | None:
     """Show one notice and wait until it closes. True when its button was pressed, None
     when it could not be shown."""
-    argv = [
-        "notify-send",
-        "--app-name=Overview",
-        f"--expire-time={SHOWN_MS}",
-        f"--action={PRESSED}={notice.button}",
-        notice.title,
-        # The notification shell reads the body as markup.
-        escape(notice.body, quote=False),
-    ]
+    if system.current() != "linux":
+        # Only notify-send waits for a button; elsewhere the notice is shown without one.
+        argv = system.notify_argv(notice.title, notice.body)
+    else:
+        argv = [
+            "notify-send",
+            "--app-name=Overview",
+            f"--expire-time={SHOWN_MS}",
+            f"--action={PRESSED}={notice.button}",
+            notice.title,
+            # The notification shell reads the body as markup.
+            escape(notice.body, quote=False),
+        ]
     try:
         done = subprocess.run(argv, capture_output=True, text=True, timeout=SHOWN_MS / 1000 + 30)
     except (OSError, subprocess.TimeoutExpired):
@@ -223,11 +227,15 @@ def show(notice: Notice) -> bool | None:
 
 def open_link(link: str | None) -> None:
     """The conversation in the default browser, or the Overview window."""
-    argv = ["xdg-open", link] if link else [sys.executable, "-P", "-m", "overview.cli", "open"]
+    if link:
+        if not system.open_url(link):
+            print("notify: cannot open the link", file=sys.stderr)
+        return
+    argv = [sys.executable, "-P", "-m", "overview.cli", "open"]
     try:
         subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
     except OSError as exc:
-        print(f"notify: cannot open {'the link' if link else 'Overview'}: {exc}", file=sys.stderr)
+        print(f"notify: cannot open Overview: {exc}", file=sys.stderr)
 
 
 def run(

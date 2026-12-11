@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import socket
 import sys
@@ -19,11 +20,14 @@ from overview import (
     db,
     habits,
     notify,
+    opener,
     release,
     reports,
     rules,
+    scheduler,
     secrets,
     services,
+    system,
     tasks,
     timer,
     watcher,
@@ -205,11 +209,23 @@ def _deploy(data_dir: Path) -> release.Launch:
     return release.Launch(Path(sys.executable), data_dir)
 
 
+def _web_agent() -> Path:
+    return scheduler.agents_dir() / f"{scheduler.label('web')}.plist"
+
+
 def cmd_deploy(args: argparse.Namespace) -> int:
     cfg = load_config()
-    _deploy(cfg.data_dir)
+    launch = _deploy(cfg.data_dir)
     # The timer picks the new copy up at its next run; the watcher and the pages run all
     # the time, so they are restarted onto it.
+    os_name = system.current()
+    if os_name == "macos":
+        if _web_agent().exists():
+            scheduler.launchd_restart("web")
+        return 0
+    if os_name == "windows":
+        scheduler.startup_restart(launch)
+        return 0
     installed = [u for u in services.OWN_CODE if (services.unit_dir() / u).exists()]
     if installed:
         services.systemctl(["try-restart", *installed])
@@ -218,7 +234,18 @@ def cmd_deploy(args: argparse.Namespace) -> int:
 
 def cmd_timer_install(args: argparse.Namespace) -> int:
     cfg = load_config()
-    written = timer.install(_deploy(cfg.data_dir), args.every, timer.unit_dir())
+    if not 1 <= args.every <= 59:
+        raise timer.TimerError("--every must be between 1 and 59 minutes")
+    launch = _deploy(cfg.data_dir)
+    os_name = system.current()
+    if os_name == "macos":
+        written = scheduler.launchd_install(
+            launch, "collect", "collect", args.every, scheduler.agents_dir()
+        )
+    elif os_name == "windows":
+        written = scheduler.task_install(launch, args.every)
+    else:
+        written = timer.install(launch, args.every, timer.unit_dir())
     for path in written:
         print(f"written: {path}")
     print(f"collecting every {args.every} min; `overview timer status` shows the last run")
@@ -226,18 +253,30 @@ def cmd_timer_install(args: argparse.Namespace) -> int:
 
 
 def cmd_timer_remove(args: argparse.Namespace) -> int:
-    removed = timer.remove(timer.unit_dir())
+    os_name = system.current()
+    if os_name == "macos":
+        removed = scheduler.launchd_remove("collect", scheduler.agents_dir())
+    elif os_name == "windows":
+        removed = scheduler.task_remove(load_config().data_dir)
+    else:
+        removed = timer.remove(timer.unit_dir())
     print("\n".join(f"removed: {p}" for p in removed) if removed else "no timer installed")
     return 0
 
 
 def cmd_timer_status(args: argparse.Namespace) -> int:
-    every = timer.installed_interval(timer.unit_dir())
+    cfg = load_config()
+    os_name = system.current()
+    if os_name == "macos":
+        every = scheduler.launchd_interval(scheduler.agents_dir())
+    elif os_name == "windows":
+        every = scheduler.script_interval(cfg.data_dir)
+    else:
+        every = timer.installed_interval(timer.unit_dir())
     if every is not None:
-        print(f"timer installed: every {every} min, on the clock")
+        print(f"timer installed: every {every} min")
     else:
         print("timer not installed: run `overview timer install`")
-    cfg = load_config()
     running = release.deployed(cfg.data_dir)
     print(f"services run commit {running[:10] if running else 'none: run `overview deploy`'}")
     print("Sources")
@@ -249,31 +288,60 @@ def cmd_watcher_run(args: argparse.Namespace) -> int:
     return watcher.main()
 
 
+STOCK_WATCHERS = (
+    "Keep the ActivityWatch app (https://activitywatch.net) running: its own window and"
+    " AFK watchers record the time Overview reads."
+)
+
+
 def cmd_watcher_install(args: argparse.Namespace) -> int:
+    os_name = system.current()
+    hyprland = os_name == "linux" and bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
     aw_server = shutil.which("aw-server-rust")
-    if aw_server is None:
+    if hyprland and aw_server is None:
         print("aw-server-rust not found: install the activitywatch-bin package", file=sys.stderr)
         return 1
     launch = _deploy(load_config().data_dir)
-    written = services.install(
-        launch, Path(aw_server), services.unit_dir(), services.autostart_dir()
-    )
+    if os_name == "macos":
+        written = scheduler.launchd_install(launch, "web", "serve", None, scheduler.agents_dir())
+    elif os_name == "windows":
+        written = scheduler.startup_install(launch, scheduler.startup_dir())
+    else:
+        written = services.install(
+            launch,
+            Path(aw_server or "aw-server-rust"),
+            services.unit_dir(),
+            services.autostart_dir(),
+            watcher=hyprland,
+        )
     for path in written:
         print(f"written: {path}")
-    print("ActivityWatch runs on http://127.0.0.1:5600; `overview watcher status` checks it")
+    if hyprland:
+        print("ActivityWatch runs on http://127.0.0.1:5600; `overview watcher status` checks it")
+    else:
+        print(STOCK_WATCHERS)
     print("The Overview pages run on http://127.0.0.1:8765; `overview open` shows them")
     return 0
 
 
 def cmd_watcher_remove(args: argparse.Namespace) -> int:
-    removed = services.remove(services.unit_dir(), services.autostart_dir())
+    os_name = system.current()
+    if os_name == "macos":
+        removed = scheduler.launchd_remove("web", scheduler.agents_dir())
+    elif os_name == "windows":
+        removed = scheduler.startup_remove(load_config().data_dir, scheduler.startup_dir())
+    else:
+        removed = services.remove(services.unit_dir(), services.autostart_dir())
     print("\n".join(f"removed: {p}" for p in removed) if removed else "nothing installed")
     return 0
 
 
 def cmd_watcher_status(args: argparse.Namespace) -> int:
-    for unit in services.UNITS:
-        print(f"  {unit:<36} {services.state(unit)}")
+    if system.current() == "linux":
+        for unit in services.UNITS:
+            print(f"  {unit:<36} {services.state(unit)}")
+    pages = "answering" if opener.server_up() else "not answering"
+    print(f"  {'pages on 127.0.0.1:8765':<36} {pages}")
     client, now = aw.Client(), datetime.now(UTC)
     try:
         buckets = client.buckets()
@@ -551,7 +619,12 @@ def main(argv: list[str] | None = None) -> int:
     except (rules.RuleError, tasks.TaskError, days.DayError, habits.HabitError) as exc:
         print(f"{args.command}: {exc}", file=sys.stderr)
         return 2
-    except (timer.TimerError, services.ServiceError, release.ReleaseError) as exc:
+    except (
+        timer.TimerError,
+        services.ServiceError,
+        scheduler.SchedulerError,
+        release.ReleaseError,
+    ) as exc:
         print(f"{args.command}: {exc}", file=sys.stderr)
         return 1
 

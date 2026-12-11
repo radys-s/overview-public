@@ -43,7 +43,9 @@ def current_src(data_dir: Path) -> Path:
 def deployed(data_dir: Path) -> str | None:
     """The commit the services run, or None before the first deploy."""
     link = root(data_dir) / "current"
-    return os.readlink(link) if link.is_symlink() else None
+    if not (link.is_symlink() or link.is_junction()):
+        return None
+    return Path(os.readlink(link)).name
 
 
 def _unit_text(path: Path) -> str:
@@ -107,19 +109,37 @@ def deploy(repo: Path, data_dir: Path) -> tuple[str, bool]:
             tar.extractall(partial, filter="data")
         partial.rename(target)
     os.utime(target)
-    link = base / ".current.new"
-    link.unlink(missing_ok=True)
-    link.symlink_to(sha)
-    os.replace(link, base / "current")
+    switch(base, sha)
     _prune(base, sha)
     dirty = _git(repo, "status", "--porcelain", "--", "src").strip()
     return sha, bool(dirty)
 
 
+def switch(base: Path, sha: str, windows: bool = os.name == "nt") -> None:
+    """Point `current` at a release. A symlink swaps in one step; Windows makes a symlink
+    only for an administrator, so there `current` is a directory junction, replaced."""
+    current = base / "current"
+    if windows:
+        import _winapi  # noqa: PLC0415 (Windows only)
+
+        if current.is_junction():
+            os.rmdir(current)
+        _winapi.CreateJunction(str(base / sha), str(current))
+        return
+    link = base / ".current.new"
+    link.unlink(missing_ok=True)
+    link.symlink_to(sha)
+    os.replace(link, current)
+
+
 def _prune(base: Path, current: str) -> None:
     """Delete all but the newest KEEP releases. The current one always stays."""
     releases = sorted(
-        (p for p in base.iterdir() if p.is_dir() and not p.is_symlink() and p.name[0] != "."),
+        (
+            p
+            for p in base.iterdir()
+            if p.is_dir() and not p.is_symlink() and not p.is_junction() and p.name[0] != "."
+        ),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )

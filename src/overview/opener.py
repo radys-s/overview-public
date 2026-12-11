@@ -14,6 +14,8 @@ import subprocess
 import urllib.request
 from collections.abc import Callable, Sequence
 
+from overview import system
+
 URL = "http://127.0.0.1:8765/"
 HEALTH = URL + "api/health"
 # A browser names an app window's class after its address: "chrome-127.0.0.1__-Default".
@@ -90,8 +92,11 @@ def launch(wait: float = LAUNCH_WAIT) -> bool:
     """Start a window with the first launcher that exists.
 
     Success is a launcher still running after `wait`, or one that finished without an
-    error: it may hand the window to a browser that already runs and exit.
+    error: it may hand the window to a browser that already runs and exit. Away from
+    Linux the default browser opens a tab.
     """
+    if system.current() != "linux":
+        return system.open_url(URL)
     for argv in LAUNCHERS:
         try:
             child = subprocess.Popen(

@@ -6,7 +6,7 @@ import argparse
 import sys
 from collections.abc import Callable
 
-from overview import cli_day, daily, days, db, opener
+from overview import cli_day, daily, days, db, opener, system
 from overview.cli_day import Run, run_command
 from overview.config import load_config
 
@@ -22,7 +22,7 @@ def cmd_open(
     """Open the pages, or focus the window that shows them."""
     if not server():
         # Started from a key or the launcher, the terminal is not there to show an error.
-        run(["notify-send", "--app-name=Overview", "Overview is not running", DOWN])
+        run(system.notify_argv("Overview is not running", DOWN))
         print(f"open: {DOWN}", file=sys.stderr)
         return 1
     if window():

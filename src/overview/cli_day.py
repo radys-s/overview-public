@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from overview import daily, days, db, habits, notify, release, tasks
+from overview import daily, days, db, habits, notify, release, system, tasks
 from overview.config import load_config
 
 # Runs a command and returns (exit code, stdout). Replaced in tests.
@@ -126,7 +126,7 @@ def cmd_task_quick(args: argparse.Namespace, run: Run = run_command) -> int:
     conn = db.open(load_config().db_path)
     message = quick_add(conn, _now(), run)
     if message:
-        run(["notify-send", "--app-name=Overview", "Overview", message])
+        run(system.notify_argv("Overview", message))
     return 0
 
 
@@ -244,19 +244,11 @@ def cmd_brief(args: argparse.Namespace, run: Run = run_command) -> int:
         return 0
     # Omarchy's notification shell shows a normal notification for at most 30 s and
     # takes "never expire" as its 8 s default; afterwards the brief is in its history.
-    code, output = run(
-        [
-            "notify-send",
-            "--app-name=Overview",
-            "--expire-time=30000",
-            brief.title,
-            "\n".join(brief.lines),
-        ]
-    )
+    code, output = run(system.notify_argv(brief.title, "\n".join(brief.lines), expire_ms=30000))
     if code != 0:
         daily.release_brief(conn, today)
         detail = output.strip().splitlines()[:1]
-        print(f"brief: notify-send failed: {detail[0] if detail else code}", file=sys.stderr)
+        print(f"brief: the notification failed: {detail[0] if detail else code}", file=sys.stderr)
         return 1
     return 0
 

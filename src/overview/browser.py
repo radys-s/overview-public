@@ -6,7 +6,10 @@ from pathlib import Path
 
 from overview.config import Config
 
-CHROMIUM = "/usr/bin/chromium"
+SYSTEM_CHROMIUM = Path("/usr/bin/chromium")
+# The distribution's Chromium when there is one; otherwise None, and Playwright starts the
+# Chromium it downloaded itself (`uv run playwright install chromium`).
+CHROMIUM = str(SYSTEM_CHROMIUM) if SYSTEM_CHROMIUM.exists() else None
 
 
 def profile(cfg: Config, name: str) -> Path:

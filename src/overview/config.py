@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from overview import system
+
 AREAS = ("personal", "work", "school", "olympiad", "other")
 ROOT_MODES = ("repos", "self")
 FEED_KINDS = ("release", "lab", "olympiad", "tech", "world")
@@ -113,16 +115,14 @@ def default_config_path(env: dict[str, str] | None = None) -> Path:
     env = os.environ if env is None else env
     if env.get("OVERVIEW_CONFIG"):
         return Path(env["OVERVIEW_CONFIG"]).expanduser()
-    base = Path(env.get("XDG_CONFIG_HOME") or Path.home() / ".config").expanduser()
-    return base / "overview" / "config.toml"
+    return system.config_base(env) / "overview" / "config.toml"
 
 
 def default_data_dir(env: dict[str, str] | None = None) -> Path:
     env = os.environ if env is None else env
     if env.get("OVERVIEW_DATA_DIR"):
         return Path(env["OVERVIEW_DATA_DIR"]).expanduser()
-    base = Path(env.get("XDG_DATA_HOME") or Path.home() / ".local" / "share").expanduser()
-    return base / "overview"
+    return system.data_base(env) / "overview"
 
 
 def _path(value: object, key: str) -> Path:

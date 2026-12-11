@@ -173,7 +173,7 @@ def test_a_failed_brief_notification_is_given_back_for_the_next_try(home, capsys
     failing, _ = notify((1, "Cannot autolaunch D-Bus without X11 $DISPLAY\n"))
     args = argparse.Namespace(notify=True)
     assert cli_day.cmd_brief(args, failing) == 1
-    assert "notify-send failed: Cannot autolaunch D-Bus" in capsys.readouterr().err
+    assert "the notification failed: Cannot autolaunch D-Bus" in capsys.readouterr().err
     run, calls = notify()
     assert cli_day.cmd_brief(args, run) == 0
     assert len(calls) == 1

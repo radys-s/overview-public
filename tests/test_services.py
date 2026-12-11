@@ -277,3 +277,20 @@ def test_state_names_the_missing_systemctl(monkeypatch):
     monkeypatch.setattr(subprocess, "run", missing_run)
     with pytest.raises(services.ServiceError, match="systemctl not found"):
         services.state(services.WATCHER)
+
+
+def test_without_hyprland_only_the_pages_are_installed_and_aw_qt_keeps_its_autostart(tmp_path):
+    calls: list[list[str]] = []
+    launch = Launch(tmp_path / "python", tmp_path / "data")
+    written = services.install(
+        launch,
+        tmp_path / "aw-server-rust",
+        tmp_path / "units",
+        tmp_path / "autostart",
+        run=lambda a: calls.append(list(a)),
+        run_quiet=lambda a: calls.append(list(a)),
+        watcher=False,
+    )
+    assert written == [tmp_path / "units" / services.WEB]
+    assert not (tmp_path / "autostart" / services.AUTOSTART_FILE).exists()
+    assert calls == [["daemon-reload"], ["enable", services.WEB], ["restart", services.WEB]]

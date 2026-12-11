@@ -88,3 +88,50 @@ def test_secret_set_reads_stdin_and_never_prints_the_value(monkeypatch, capsys):
     assert stored == {"mail-personal": VALUE}
     out = capsys.readouterr()
     assert VALUE not in out.out + out.err
+
+
+class FakeRing:
+    """Stands in for the `keyring` module on macOS and Windows."""
+
+    class errors:  # noqa: N801 - mirrors keyring.errors
+        class PasswordDeleteError(Exception):
+            pass
+
+    def __init__(self, fail: bool = False) -> None:
+        self.store: dict[tuple[str, str], str] = {}
+        self.fail = fail
+
+    def get_password(self, service: str, name: str) -> str | None:
+        if self.fail:
+            raise OSError(f"denied, value {VALUE}")
+        return self.store.get((service, name))
+
+    def set_password(self, service: str, name: str, value: str) -> None:
+        self.store[(service, name)] = value
+
+    def delete_password(self, service: str, name: str) -> None:
+        if (service, name) not in self.store:
+            raise self.errors.PasswordDeleteError()
+        del self.store[(service, name)]
+
+
+def test_macos_and_windows_use_the_keyring_library(monkeypatch):
+    ring = FakeRing()
+    monkeypatch.setattr(secrets.system, "current", lambda: "windows")
+    monkeypatch.setattr(secrets, "_keyring", lambda: ring)
+    secrets.store("mail-personal", VALUE)
+    assert ring.store == {("overview", "mail-personal"): VALUE}
+    assert secrets.lookup("mail-personal") == VALUE
+    secrets.forget("mail-personal")
+    secrets.forget("mail-personal")
+    assert secrets.lookup("mail-personal") is None
+    with pytest.raises(SecretError, match="bad secret name"):
+        secrets.lookup("Bad Name")
+
+
+def test_keyring_errors_never_carry_the_value(monkeypatch):
+    monkeypatch.setattr(secrets.system, "current", lambda: "macos")
+    monkeypatch.setattr(secrets, "_keyring", lambda: FakeRing(fail=True))
+    with pytest.raises(SecretError) as caught:
+        secrets.lookup("i4")
+    assert VALUE not in str(caught.value)

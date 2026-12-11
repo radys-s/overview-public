@@ -126,9 +126,16 @@ def install(
     autostart: Path,
     run: Systemctl = systemctl,
     run_quiet: Systemctl = systemctl_quiet,
+    watcher: bool = True,
 ) -> list[Path]:
-    """Write the units and the autostart override, then enable and restart. Safe to repeat."""
+    """Write the units and the autostart override, then enable and restart. Safe to repeat.
+
+    Without `watcher` (no Hyprland), ActivityWatch's own aw-qt keeps running its server
+    and stock window and AFK watchers, so its autostart stays and only the pages are ours.
+    """
     files = unit_files(launch, aw_server)
+    if not watcher:
+        files = {WEB: files[WEB]}
     units.mkdir(parents=True, exist_ok=True)
     autostart.mkdir(parents=True, exist_ok=True)
     written = []
@@ -138,14 +145,15 @@ def install(
         written.append(path)
 
     override = autostart / AUTOSTART_FILE
-    if _is_free(override) or _is_our_override(override):
+    if watcher and (_is_free(override) or _is_our_override(override)):
         override.write_text(AUTOSTART_CONTENT, encoding="utf-8")
         written.append(override)
 
     run(["daemon-reload"])
-    run_quiet(["stop", r"app-aw\x2dqt@autostart.service"])
-    run(["enable", *UNITS])
-    run(["restart", *UNITS])
+    if watcher:
+        run_quiet(["stop", r"app-aw\x2dqt@autostart.service"])
+    run(["enable", *files])
+    run(["restart", *files])
     return written
 
 
